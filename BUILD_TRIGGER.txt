@@ -1,1 +1,0 @@
-Trigger first CI build for Vibe Music 1.0.0.
