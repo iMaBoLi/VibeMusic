@@ -29,7 +29,7 @@ import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Palette as PaletteIcon
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.Button
@@ -78,7 +78,7 @@ private fun Section.title(): String = when (this) {
 }
 
 private fun Section.icon(): ImageVector = when (this) {
-    Section.LOOK -> Icons.Rounded.Palette
+    Section.LOOK -> Icons.Rounded.PaletteIcon
     Section.PLAYER -> Icons.Rounded.PlayCircle
     Section.PLAYBACK -> Icons.Rounded.Speed
     Section.EQUALIZER -> Icons.Rounded.Equalizer

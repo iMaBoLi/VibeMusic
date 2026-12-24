@@ -123,9 +123,9 @@ fun LibraryScreen(
     onDashboard: () -> Unit,
     onMenu: (SongMenu) -> Unit,
     onRequestAccess: () -> Unit,
-    hasAccess: Boolean,
 ) {
     val all by model.songs.collectAsState()
+    val hasAccess by model.access.collectAsState()
     val scanning by model.scanning.collectAsState()
     val settings by model.store.settings.collectAsState()
     val user by model.store.user.collectAsState()

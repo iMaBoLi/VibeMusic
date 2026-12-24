@@ -1,24 +1,85 @@
 # Vibe Music
 
-An offline Android music player built with Kotlin, Jetpack Compose and Media3.
+پخش‌کنندهٔ موسیقی آفلاین برای اندروید، ساخته‌شده با Kotlin، Jetpack Compose و Media3.
+بدون تبلیغ، بدون حساب کاربری و بدون دسترسی به اینترنت.
 
-## Version 1.1.0
-- Liquid-glass inspired translucent interface and artwork surfaces
-- System, light and dark appearance modes
-- Persian RTL and English interface selection
-- Vazirmatn Regular typography for Persian text (downloaded from the official font project during build)
-- Embedded album-art extraction from audio metadata, with a designed fallback when artwork is missing
-- Compact bottom mini-player and expanded full-screen player
-- Play/pause, previous/next, seek, shuffle and repeat-one controls
-- Search, favorites and rescan local audio library
-- MediaSession playback service for background playback and system media controls
-- Custom Vibe Music launcher icon
+**نسخه:** 2.0.0 (versionCode 6) · **حداقل اندروید:** 6.0 (API 23) · **شناسه:** `com.imaboli.vibemusic`
 
-## Build
-Requires JDK 17 and Android SDK 35. Run `gradle assembleDebug`.
-The build downloads the open-source Vazirmatn font before Android resource processing.
-APK: `app/build/outputs/apk/debug/app-debug.apk`
-Application ID: `com.imaboli.vibemusic`
+## امکانات
 
-## Font license
-Vazirmatn is licensed under the SIL Open Font License 1.1: https://github.com/rastikerdar/vazirmatn.
+### کتابخانه
+- اسکن آهنگ‌های دستگاه و نمایش بر اساس آهنگ، آلبوم، هنرمند و پوشه
+- جست‌وجو در نام، هنرمند و آلبوم (سازگار با «ی/ک» عربی و نیم‌فاصله)
+- مرتب‌سازی بر اساس نام، هنرمند، آلبوم، تاریخ افزودن و مدت، صعودی یا نزولی
+- مخفی کردن پوشه‌ها و فایل‌های خیلی کوتاه
+- علاقه‌مندی‌ها و لیست‌های پخش (ساخت، تغییر نام، حذف)
+- لیست‌های هوشمند: تازه اضافه‌شده، پرپخش‌ترین‌ها، اخیراً پخش‌شده
+- اشتراک‌گذاری فایل و نمایش اطلاعات آن
+- باز کردن فایل صوتی از برنامه‌های دیگر
+
+### پخش
+- پخش در پس‌زمینه با کنترل از اعلان و صفحهٔ قفل
+- تصادفی، تکرار (خاموش، همه، یک آهنگ)، ۱۰ ثانیه جلو و عقب
+- صف پخش با جابه‌جایی و حذف، «پخش بعدی» و «افزودن به صف»
+- ادامهٔ پخش از همان جای قبلی پس از باز کردن دوباره
+- تایمر خواب (دقیقه‌ای یا پایان آهنگ)
+- تنظیم سرعت و زیر و بمی، رد کردن سکوت
+- توقف هنگام جدا شدن هدفون
+- اکولایزر، تقویت باس، صدای فراگیر و افزایش بلندی (بسته به دستگاه)
+
+### پلیر
+- شش استایل: شیشه‌ای، صفحهٔ گرامافون، نوار کاست، تمام‌صفحه، دایره‌ای، مینیمال
+- موج صدای واقعی در سه حالت: میله‌ای، موجی، دایره‌ای
+- کشیدن کاور برای آهنگ قبلی/بعدی و دو ضربه برای ۱۰ ثانیه پرش
+- متن آهنگ: ویرایش، وارد کردن فایل LRC، هماهنگی خط‌به‌خط و پرش با لمس
+
+### ظاهر
+- ده پالت رنگ، شامل رنگ سیستم (اندروید ۱۲+) و رنگ کاور آهنگ
+- پنج استایل برنامه: شیشه‌ای، ساده، نئون، نرم، مینیمال
+- حالت روشن، تیره، سیستم و مشکی خالص AMOLED
+- تنظیم گردی گوشه‌ها، اندازهٔ متن و فهرست فشرده
+- فارسی (راست‌به‌چپ، فونت وزیرمتن) و انگلیسی
+
+### داشبورد
+- آمار آهنگ‌ها، تعداد پخش، دقیقه‌های گوش‌داده‌شده و علاقه‌مندی‌ها
+- همهٔ تنظیمات در بخش‌های جداگانه
+- پشتیبان‌گیری و بازیابی تنظیمات، علاقه‌مندی‌ها و لیست‌ها
+
+## مجوزها
+| مجوز | دلیل |
+|---|---|
+| دسترسی به فایل‌های صوتی | خواندن آهنگ‌ها |
+| اعلان | کنترل پخش در اعلان |
+| ضبط صدا | فقط برای موج صدا؛ چیزی ذخیره نمی‌شود |
+
+## ساخت APK
+به JDK 17، Android SDK 35 و Gradle 8.9 نیاز است.
+
+```bash
+gradle assembleRelease
+```
+
+خروجی: `app/build/outputs/apk/release/VibeMusic-v2.0.0-release.apk`
+
+### امضای انتشار
+بدون کلید اختصاصی، APK با کلید debug امضا می‌شود. این کلید روی هر سیستم فرق دارد، پس نسخهٔ جدید روی قبلی نصب نمی‌شود.
+برای انتشار، این متغیرها را تنظیم کنید: `KEYSTORE_FILE`، `KEYSTORE_PASSWORD`، `KEY_ALIAS`، `KEY_PASSWORD`.
+
+ساخت کلید:
+
+```bash
+keytool -genkeypair -v -keystore vibe.jks -alias vibe -keyalg RSA -keysize 2048 -validity 10000
+```
+
+در GitHub این Secretها را اضافه کنید: `KEYSTORE_BASE64` (خروجی `base64 -w0 vibe.jks`)، `KEYSTORE_PASSWORD`، `KEY_ALIAS`، `KEY_PASSWORD`.
+
+### انتشار نسخه
+1. `versionCode` و `versionName` را در `app/build.gradle.kts` بالا ببرید.
+2. تگ بزنید و پوش کنید:
+   ```bash
+   git tag v2.0.0 && git push origin v2.0.0
+   ```
+   GitHub Actions فایل APK را می‌سازد و در بخش Releases منتشر می‌کند.
+
+## مجوز فونت
+وزیرمتن تحت [SIL Open Font License 1.1](licenses/Vazirmatn-OFL.txt).

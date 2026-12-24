@@ -21,7 +21,7 @@ class MainActivity : ComponentActivity() {
         else Manifest.permission.READ_EXTERNAL_STORAGE
 
     private val request = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        if (hasAudioAccess()) model.scan()
+        model.onAccess(hasAudioAccess())
     }
 
     private fun hasAudioAccess() =
@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent { VibeApp(model, onRequestAccess = ::askPermissions, hasAccess = ::hasAudioAccess) }
+        setContent { VibeApp(model, onRequestAccess = ::askPermissions) }
         if (savedInstanceState == null) {
             handle(intent)
             if (!hasAudioAccess()) askPermissions()
@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         model.setVisible(true)
-        if (hasAudioAccess()) model.scan()
+        model.onAccess(hasAudioAccess())
     }
 
     override fun onStop() {

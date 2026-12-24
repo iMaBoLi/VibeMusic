@@ -32,7 +32,7 @@ import com.imaboli.vibemusic.data.Palette
 import com.imaboli.vibemusic.data.Song
 
 @Composable
-fun VibeApp(model: MainViewModel, onRequestAccess: () -> Unit, hasAccess: () -> Boolean) {
+fun VibeApp(model: MainViewModel, onRequestAccess: () -> Unit) {
     val settings by model.store.settings.collectAsState()
     val player by model.player.state.collectAsState()
     val context = LocalContext.current
@@ -79,7 +79,6 @@ fun VibeApp(model: MainViewModel, onRequestAccess: () -> Unit, hasAccess: () -> 
                                     onDashboard = { dashboard = true },
                                     onMenu = { menu = it },
                                     onRequestAccess = onRequestAccess,
-                                    hasAccess = hasAccess(),
                                 )
                             }
                         }

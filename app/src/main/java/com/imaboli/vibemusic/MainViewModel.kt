@@ -24,7 +24,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** False while the app is in the background, so the visualizer can stop. */
     val visible: StateFlow<Boolean> = _visible
+    private val _access = MutableStateFlow(false)
+    val access: StateFlow<Boolean> = _access
     private var restored = false
+
+    /** Called whenever the audio permission may have changed. */
+    fun onAccess(granted: Boolean) {
+        _access.value = granted
+        if (granted) scan()
+    }
 
     fun setVisible(value: Boolean) {
         _visible.value = value
