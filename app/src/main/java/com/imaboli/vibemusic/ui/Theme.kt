@@ -30,15 +30,11 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.imaboli.vibemusic.R
 import com.imaboli.vibemusic.data.AppStyle
-import com.imaboli.vibemusic.data.Lang
 import com.imaboli.vibemusic.data.Palette
 import com.imaboli.vibemusic.data.Settings
 import com.imaboli.vibemusic.data.ThemeMode
@@ -61,29 +57,11 @@ data class Vibe(val style: AppStyle, val radius: Int, val dark: Boolean, val com
 
 val LocalVibe = staticCompositionLocalOf { Vibe(AppStyle.GLASS, 22, true, false) }
 
-private val Vazirmatn = FontFamily(
-    Font(R.font.vazirmatn_regular, FontWeight.Normal),
-    Font(R.font.vazirmatn_bold, FontWeight.Bold),
-)
-
-private fun typography(family: FontFamily): Typography {
-    val t = Typography()
-    return Typography(
-        displayLarge = t.displayLarge.copy(fontFamily = family),
-        displayMedium = t.displayMedium.copy(fontFamily = family),
-        displaySmall = t.displaySmall.copy(fontFamily = family),
-        headlineLarge = t.headlineLarge.copy(fontFamily = family),
-        headlineMedium = t.headlineMedium.copy(fontFamily = family, fontWeight = FontWeight.Bold),
-        headlineSmall = t.headlineSmall.copy(fontFamily = family, fontWeight = FontWeight.Bold),
-        titleLarge = t.titleLarge.copy(fontFamily = family, fontWeight = FontWeight.Bold),
-        titleMedium = t.titleMedium.copy(fontFamily = family),
-        titleSmall = t.titleSmall.copy(fontFamily = family),
-        bodyLarge = t.bodyLarge.copy(fontFamily = family),
-        bodyMedium = t.bodyMedium.copy(fontFamily = family),
-        bodySmall = t.bodySmall.copy(fontFamily = family),
-        labelLarge = t.labelLarge.copy(fontFamily = family),
-        labelMedium = t.labelMedium.copy(fontFamily = family),
-        labelSmall = t.labelSmall.copy(fontFamily = family),
+private val VibeTypography = Typography().let {
+    it.copy(
+        headlineMedium = it.headlineMedium.copy(fontWeight = FontWeight.Bold),
+        headlineSmall = it.headlineSmall.copy(fontWeight = FontWeight.Bold),
+        titleLarge = it.titleLarge.copy(fontWeight = FontWeight.Bold),
     )
 }
 
@@ -154,14 +132,14 @@ fun VibeTheme(s: Settings, artworkColor: Color?, content: @Composable () -> Unit
     val shape = RoundedCornerShape(radius.dp)
     val small = RoundedCornerShape((radius / 2).dp)
     CompositionLocalProvider(
-        LocalLang provides s.lang,
-        LocalLayoutDirection provides if (s.lang == Lang.FA) LayoutDirection.Rtl else LayoutDirection.Ltr,
+        // The interface is English only, so it stays left-to-right on right-to-left devices.
+        LocalLayoutDirection provides LayoutDirection.Ltr,
         LocalDensity provides Density(density.density, density.fontScale * s.fontScale),
         LocalVibe provides Vibe(s.appStyle, radius, dark, s.compactList),
     ) {
         MaterialTheme(
             colorScheme = colors,
-            typography = typography(if (s.lang == Lang.FA) Vazirmatn else FontFamily.Default),
+            typography = VibeTypography,
             shapes = Shapes(small, small, shape, shape, shape),
             content = content,
         )

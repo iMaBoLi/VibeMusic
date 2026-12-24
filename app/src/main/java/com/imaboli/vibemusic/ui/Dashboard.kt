@@ -55,7 +55,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.imaboli.vibemusic.MainViewModel
 import com.imaboli.vibemusic.data.AppStyle
-import com.imaboli.vibemusic.data.Lang
 import com.imaboli.vibemusic.data.Palette
 import com.imaboli.vibemusic.data.PlayerStyle
 import com.imaboli.vibemusic.data.Settings
@@ -68,13 +67,13 @@ private enum class Section { LOOK, PLAYER, PLAYBACK, EQUALIZER, LIBRARY, BACKUP,
 
 @Composable
 private fun Section.title(): String = when (this) {
-    Section.LOOK -> tr("ظاهر و تم", "Look and theme")
-    Section.PLAYER -> tr("استایل پلیر", "Player")
-    Section.PLAYBACK -> tr("پخش", "Playback")
-    Section.EQUALIZER -> tr("اکولایزر", "Equalizer")
-    Section.LIBRARY -> tr("کتابخانه", "Library")
-    Section.BACKUP -> tr("پشتیبان‌گیری", "Backup")
-    Section.ABOUT -> tr("درباره", "About")
+    Section.LOOK -> "Look and theme"
+    Section.PLAYER -> "Player"
+    Section.PLAYBACK -> "Playback"
+    Section.EQUALIZER -> "Equalizer"
+    Section.LIBRARY -> "Library"
+    Section.BACKUP -> "Backup"
+    Section.ABOUT -> "About"
 }
 
 private fun Section.icon(): ImageVector = when (this) {
@@ -96,9 +95,9 @@ fun Dashboard(model: MainViewModel, onClose: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ if (section != null) section = null else onClose() }) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("بازگشت", "Back"))
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
             }
-            Text(section?.title() ?: tr("داشبورد", "Dashboard"), style = MaterialTheme.typography.headlineSmall)
+            Text(section?.title() ?: "Dashboard", style = MaterialTheme.typography.headlineSmall)
         }
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
@@ -124,10 +123,10 @@ private fun Overview(model: MainViewModel, onOpen: (Section) -> Unit) {
     val songs by model.songs.collectAsState()
     val user by model.store.user.collectAsState()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Stat("${songs.size}", tr("آهنگ", "Songs"), Modifier.weight(1f))
-        Stat("${user.playCounts.values.sum()}", tr("پخش", "Plays"), Modifier.weight(1f))
-        Stat("${user.listenedMs / 60_000}", tr("دقیقه", "Minutes"), Modifier.weight(1f))
-        Stat("${user.favorites.size}", tr("محبوب", "Liked"), Modifier.weight(1f))
+        Stat("${songs.size}", "Songs", Modifier.weight(1f))
+        Stat("${user.playCounts.values.sum()}", "Plays", Modifier.weight(1f))
+        Stat("${user.listenedMs / 60_000}", "Minutes", Modifier.weight(1f))
+        Stat("${user.favorites.size}", "Liked", Modifier.weight(1f))
     }
     Section.entries.chunked(2).forEach { row ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -192,20 +191,17 @@ private fun Range(title: String, value: Float, range: ClosedFloatingPointRange<F
 @Composable
 private fun Look(model: MainViewModel, s: Settings) {
     fun edit(change: (Settings) -> Settings) = model.store.edit(change)
-    Card(tr("زبان", "Language")) {
-        Choices(Lang.entries, s.lang, { if (it == Lang.FA) "فارسی" else "English" }) { v -> edit { it.copy(lang = v) } }
-    }
-    Card(tr("حالت نمایش", "Mode")) {
+    Card("Mode") {
         Choices(ThemeMode.entries, s.themeMode, {
             when (it) {
-                ThemeMode.SYSTEM -> tr("سیستم", "System")
-                ThemeMode.LIGHT -> tr("روشن", "Light")
-                ThemeMode.DARK -> tr("تیره", "Dark")
+                ThemeMode.SYSTEM -> "System"
+                ThemeMode.LIGHT -> "Light"
+                ThemeMode.DARK -> "Dark"
             }
         }) { v -> edit { it.copy(themeMode = v) } }
-        Toggle(tr("مشکی خالص (AMOLED)", "Pure black (AMOLED)"), s.amoled) { v -> edit { it.copy(amoled = v) } }
+        Toggle("Pure black (AMOLED)", s.amoled) { v -> edit { it.copy(amoled = v) } }
     }
-    Card(tr("پالت رنگ", "Color palette")) {
+    Card("Color palette") {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Palette.entries.forEach { p ->
                 val (a, b) = p.colors()
@@ -220,78 +216,78 @@ private fun Look(model: MainViewModel, s: Settings) {
         }
         Text(paletteName(s.palette))
     }
-    Card(tr("استایل برنامه", "App style")) {
+    Card("App style") {
         Choices(AppStyle.entries, s.appStyle, {
             when (it) {
-                AppStyle.GLASS -> tr("شیشه‌ای", "Glass")
-                AppStyle.SOLID -> tr("ساده", "Solid")
-                AppStyle.NEON -> tr("نئون", "Neon")
-                AppStyle.SOFT -> tr("نرم", "Soft")
-                AppStyle.MINIMAL -> tr("مینیمال", "Minimal")
+                AppStyle.GLASS -> "Glass"
+                AppStyle.SOLID -> "Solid"
+                AppStyle.NEON -> "Neon"
+                AppStyle.SOFT -> "Soft"
+                AppStyle.MINIMAL -> "Minimal"
             }
         }) { v -> edit { it.copy(appStyle = v) } }
-        Range(tr("گردی گوشه‌ها", "Corner radius"), s.cornerRadius.toFloat(), 0f..36f, "${s.cornerRadius}") { v ->
+        Range("Corner radius", s.cornerRadius.toFloat(), 0f..36f, "${s.cornerRadius}") { v ->
             edit { it.copy(cornerRadius = v.roundToInt()) }
         }
-        Range(tr("اندازهٔ متن", "Text size"), s.fontScale, 0.85f..1.3f, "${(s.fontScale * 100).roundToInt()}%") { v ->
+        Range("Text size", s.fontScale, 0.85f..1.3f, "${(s.fontScale * 100).roundToInt()}%") { v ->
             edit { it.copy(fontScale = v) }
         }
-        Toggle(tr("فهرست فشرده", "Compact list"), s.compactList) { v -> edit { it.copy(compactList = v) } }
+        Toggle("Compact list", s.compactList) { v -> edit { it.copy(compactList = v) } }
     }
 }
 
 @Composable
 private fun paletteName(p: Palette): String = when (p) {
-    Palette.AURORA -> tr("شفق", "Aurora")
-    Palette.OCEAN -> tr("اقیانوس", "Ocean")
-    Palette.SUNSET -> tr("غروب", "Sunset")
-    Palette.FOREST -> tr("جنگل", "Forest")
-    Palette.ROSE -> tr("رز", "Rose")
-    Palette.GOLD -> tr("طلایی", "Gold")
-    Palette.GRAPE -> tr("انگوری", "Grape")
-    Palette.MONO -> tr("تک‌رنگ", "Mono")
-    Palette.DYNAMIC -> tr("رنگ سیستم (اندروید ۱۲+)", "System colors (Android 12+)")
-    Palette.ARTWORK -> tr("رنگ کاور آهنگ", "Album art colors")
+    Palette.AURORA -> "Aurora"
+    Palette.OCEAN -> "Ocean"
+    Palette.SUNSET -> "Sunset"
+    Palette.FOREST -> "Forest"
+    Palette.ROSE -> "Rose"
+    Palette.GOLD -> "Gold"
+    Palette.GRAPE -> "Grape"
+    Palette.MONO -> "Mono"
+    Palette.DYNAMIC -> "System colors (Android 12+)"
+    Palette.ARTWORK -> "Album art colors"
 }
 
 @Composable
 private fun PlayerSettings(model: MainViewModel, s: Settings) {
-    Card(tr("استایل پلیر", "Player style")) {
+    Card("Player style") {
         Choices(PlayerStyle.entries, s.playerStyle, { playerStyleName(it) }) { v -> model.store.edit { it.copy(playerStyle = v) } }
     }
-    Card(tr("موج صدا", "Visualizer")) {
-        Toggle(tr("نمایش موج صدا", "Show visualizer"), s.visualizer) { v -> model.store.edit { it.copy(visualizer = v) } }
+    Card("Visualizer") {
+        Toggle("Show visualizer", s.visualizer) { v -> model.store.edit { it.copy(visualizer = v) } }
         Choices(VisualizerStyle.entries, s.visualizerStyle, {
             when (it) {
-                VisualizerStyle.BARS -> tr("میله‌ای", "Bars")
-                VisualizerStyle.WAVE -> tr("موجی", "Wave")
-                VisualizerStyle.RADIAL -> tr("دایره‌ای", "Radial")
+                VisualizerStyle.BARS -> "Bars"
+                VisualizerStyle.WAVE -> "Wave"
+                VisualizerStyle.RADIAL -> "Radial"
             }
         }) { v -> model.store.edit { it.copy(visualizerStyle = v) } }
     }
-    Card(tr("صفحه", "Screen")) {
-        Toggle(tr("صفحه روشن بماند", "Keep screen on"), s.keepScreenOn) { v -> model.store.edit { it.copy(keepScreenOn = v) } }
+    Card("Screen") {
+        Toggle("Keep screen on", s.keepScreenOn) { v -> model.store.edit { it.copy(keepScreenOn = v) } }
     }
 }
 
 @Composable
 fun SpeedControls(model: MainViewModel) {
     val s by model.store.settings.collectAsState()
-    Range(tr("سرعت پخش", "Speed"), s.speed, 0.5f..2f, "%.2fx".format(s.speed)) { v ->
+    Range("Speed", s.speed, 0.5f..2f, english("%.2fx", s.speed)) { v ->
         model.store.edit { it.copy(speed = (v * 20).roundToInt() / 20f) }
     }
-    Range(tr("زیر و بمی صدا", "Pitch"), s.pitch, 0.5f..2f, "%.2fx".format(s.pitch)) { v ->
+    Range("Pitch", s.pitch, 0.5f..2f, english("%.2fx", s.pitch)) { v ->
         model.store.edit { it.copy(pitch = (v * 20).roundToInt() / 20f) }
     }
-    OutlinedButton({ model.store.edit { it.copy(speed = 1f, pitch = 1f) } }) { Text(tr("بازنشانی", "Reset")) }
+    OutlinedButton({ model.store.edit { it.copy(speed = 1f, pitch = 1f) } }) { Text("Reset") }
 }
 
 @Composable
 private fun Playback(model: MainViewModel, s: Settings) {
-    Card(tr("سرعت و زیر و بمی", "Speed and pitch")) { SpeedControls(model) }
-    Card(tr("رفتار پخش", "Behavior")) {
-        Toggle(tr("رد کردن سکوت", "Skip silence"), s.skipSilence) { v -> model.store.edit { it.copy(skipSilence = v) } }
-        Toggle(tr("توقف هنگام جدا شدن هدفون", "Pause when headphones unplug"), s.pauseOnUnplug) { v ->
+    Card("Speed and pitch") { SpeedControls(model) }
+    Card("Behavior") {
+        Toggle("Skip silence", s.skipSilence) { v -> model.store.edit { it.copy(skipSilence = v) } }
+        Toggle("Pause when headphones unplug", s.pauseOnUnplug) { v ->
             model.store.edit { it.copy(pauseOnUnplug = v) }
         }
     }
@@ -300,10 +296,10 @@ private fun Playback(model: MainViewModel, s: Settings) {
 @Composable
 private fun EqualizerSettings(model: MainViewModel, s: Settings) {
     val info by AudioEffects.info.collectAsState()
-    Card(tr("اکولایزر", "Equalizer")) {
-        Toggle(tr("فعال", "Enabled"), s.eqEnabled) { v -> model.store.edit { it.copy(eqEnabled = v) } }
+    Card("Equalizer") {
+        Toggle("Enabled", s.eqEnabled) { v -> model.store.edit { it.copy(eqEnabled = v) } }
         if (info.frequencies.isEmpty()) {
-            Text(tr("این دستگاه اکولایزر ندارد یا پخش‌کننده هنوز آماده نیست.", "No equalizer on this device, or the player is not ready yet."))
+            Text("No equalizer on this device, or the player is not ready yet.")
         } else {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 info.presets.forEach { (name, levels) ->
@@ -320,7 +316,7 @@ private fun EqualizerSettings(model: MainViewModel, s: Settings) {
                     if (hz >= 1000) "${hz / 1000f} kHz" else "$hz Hz",
                     level.toFloat(),
                     info.min.toFloat()..info.max.toFloat(),
-                    "%+.1f dB".format(level / 100f),
+                    english("%+.1f dB", level / 100f),
                 ) { v ->
                     model.store.edit { old ->
                         old.copy(eqLevels = List(info.frequencies.size) { if (it == band) v.roundToInt() else old.eqLevels.getOrElse(it) { 0 } })
@@ -329,15 +325,15 @@ private fun EqualizerSettings(model: MainViewModel, s: Settings) {
             }
         }
     }
-    Card(tr("جلوه‌ها", "Effects")) {
-        Text(tr("با روشن بودن اکولایزر اعمال می‌شوند.", "Applied while the equalizer is enabled."), style = MaterialTheme.typography.bodySmall)
-        Range(tr("تقویت باس", "Bass boost"), s.bassBoost.toFloat(), 0f..1000f, "${s.bassBoost / 10}%") { v ->
+    Card("Effects") {
+        Text("Applied while the equalizer is enabled.", style = MaterialTheme.typography.bodySmall)
+        Range("Bass boost", s.bassBoost.toFloat(), 0f..1000f, "${s.bassBoost / 10}%") { v ->
             model.store.edit { it.copy(bassBoost = v.roundToInt()) }
         }
-        Range(tr("صدای فراگیر", "Virtualizer"), s.virtualizer.toFloat(), 0f..1000f, "${s.virtualizer / 10}%") { v ->
+        Range("Virtualizer", s.virtualizer.toFloat(), 0f..1000f, "${s.virtualizer / 10}%") { v ->
             model.store.edit { it.copy(virtualizer = v.roundToInt()) }
         }
-        Range(tr("افزایش بلندی", "Loudness"), s.loudness.toFloat(), 0f..1500f, "%.1f dB".format(s.loudness / 100f)) { v ->
+        Range("Loudness", s.loudness.toFloat(), 0f..1500f, english("%.1f dB", s.loudness / 100f)) { v ->
             model.store.edit { it.copy(loudness = v.roundToInt()) }
         }
     }
@@ -346,13 +342,13 @@ private fun EqualizerSettings(model: MainViewModel, s: Settings) {
 @Composable
 private fun LibrarySettings(model: MainViewModel, s: Settings) {
     val songs by model.songs.collectAsState()
-    Card(tr("فیلتر", "Filter")) {
-        Range(tr("حداقل مدت آهنگ", "Minimum duration"), s.minDurationSec.toFloat(), 0f..120f, "${s.minDurationSec} ${tr("ثانیه", "sec")}") { v ->
+    Card("Filter") {
+        Range("Minimum duration", s.minDurationSec.toFloat(), 0f..120f, "${s.minDurationSec} sec") { v ->
             model.store.edit { it.copy(minDurationSec = v.roundToInt()) }
         }
-        Button({ model.scan() }) { Text(tr("اسکن دوبارهٔ کتابخانه", "Rescan library")) }
+        Button({ model.scan() }) { Text("Rescan library") }
     }
-    Card(tr("پوشه‌ها", "Folders")) {
+    Card("Folders") {
         songs.map { it.folder }.distinct().sorted().forEach { folder ->
             Toggle(folder, folder !in s.hiddenFolders) { show ->
                 model.store.edit { it.copy(hiddenFolders = if (show) it.hiddenFolders - folder else it.hiddenFolders + folder) }
@@ -364,8 +360,8 @@ private fun LibrarySettings(model: MainViewModel, s: Settings) {
 @Composable
 private fun Backup(model: MainViewModel) {
     val context = LocalContext.current
-    val done = tr("انجام شد", "Done")
-    val failed = tr("ناموفق بود", "Failed")
+    val done = "Done"
+    val failed = "Failed"
     fun toast(ok: Boolean) = Toast.makeText(context, if (ok) done else failed, Toast.LENGTH_SHORT).show()
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -382,15 +378,15 @@ private fun Backup(model: MainViewModel) {
         }.getOrNull()
         toast(text != null && model.store.importBackup(text))
     }
-    Card(tr("تنظیمات، علاقه‌مندی‌ها و لیست‌ها", "Settings, favorites and playlists")) {
-        Button({ export.launch("vibe-music-backup.json") }) { Text(tr("ذخیرهٔ فایل پشتیبان", "Save a backup file")) }
-        OutlinedButton({ restore.launch(arrayOf("*/*")) }) { Text(tr("بازیابی از فایل", "Restore from a file")) }
+    Card("Settings, favorites and playlists") {
+        Button({ export.launch("vibe-music-backup.json") }) { Text("Save a backup file") }
+        OutlinedButton({ restore.launch(arrayOf("*/*")) }) { Text("Restore from a file") }
     }
-    Card(tr("آمار", "Statistics")) {
+    Card("Statistics") {
         OutlinedButton({
             model.store.resetStats()
             toast(true)
-        }) { Text(tr("صفر کردن آمار پخش", "Reset listening statistics")) }
+        }) { Text("Reset listening statistics") }
     }
 }
 
@@ -399,8 +395,7 @@ private fun About() {
     val context = LocalContext.current
     val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
     Card("Vibe Music") {
-        Text(tr("نسخه ", "Version ") + version)
-        Text(tr("پخش‌کنندهٔ موسیقی آفلاین، بدون تبلیغ و بدون اینترنت.", "Offline music player with no ads and no internet access."))
-        Text(tr("فونت وزیرمتن، مجوز SIL OFL 1.1", "Vazirmatn font, SIL OFL 1.1"), style = MaterialTheme.typography.bodySmall)
+        Text("Version $version")
+        Text("Offline music player with no ads and no internet access.")
     }
 }

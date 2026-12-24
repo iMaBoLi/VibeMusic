@@ -1,85 +1,81 @@
 # Vibe Music
 
-پخش‌کنندهٔ موسیقی آفلاین برای اندروید، ساخته‌شده با Kotlin، Jetpack Compose و Media3.
-بدون تبلیغ، بدون حساب کاربری و بدون دسترسی به اینترنت.
+An offline music player for Android, built with Kotlin, Jetpack Compose and Media3.
+No ads, no account and no internet permission.
 
-**نسخه:** 2.0.0 (versionCode 6) · **حداقل اندروید:** 6.0 (API 23) · **شناسه:** `com.imaboli.vibemusic`
+**Version:** 2.0.0 (versionCode 6) · **Minimum Android:** 6.0 (API 23) · **Application ID:** `com.imaboli.vibemusic`
 
-## امکانات
+## Features
 
-### کتابخانه
-- اسکن آهنگ‌های دستگاه و نمایش بر اساس آهنگ، آلبوم، هنرمند و پوشه
-- جست‌وجو در نام، هنرمند و آلبوم (سازگار با «ی/ک» عربی و نیم‌فاصله)
-- مرتب‌سازی بر اساس نام، هنرمند، آلبوم، تاریخ افزودن و مدت، صعودی یا نزولی
-- مخفی کردن پوشه‌ها و فایل‌های خیلی کوتاه
-- علاقه‌مندی‌ها و لیست‌های پخش (ساخت، تغییر نام، حذف)
-- لیست‌های هوشمند: تازه اضافه‌شده، پرپخش‌ترین‌ها، اخیراً پخش‌شده
-- اشتراک‌گذاری فایل و نمایش اطلاعات آن
-- باز کردن فایل صوتی از برنامه‌های دیگر
+### Library
+- Scans the music on your device and browses it by song, album, artist and folder
+- Search by title, artist or album
+- Sort by title, artist, album, date added or duration, ascending or descending
+- Hide folders and very short files
+- Favorites and playlists (create, rename, delete)
+- Smart lists: recently added, most played, recently played
+- Share a file and view its details
+- Open audio files from other apps
 
-### پخش
-- پخش در پس‌زمینه با کنترل از اعلان و صفحهٔ قفل
-- تصادفی، تکرار (خاموش، همه، یک آهنگ)، ۱۰ ثانیه جلو و عقب
-- صف پخش با جابه‌جایی و حذف، «پخش بعدی» و «افزودن به صف»
-- ادامهٔ پخش از همان جای قبلی پس از باز کردن دوباره
-- تایمر خواب (دقیقه‌ای یا پایان آهنگ)
-- تنظیم سرعت و زیر و بمی، رد کردن سکوت
-- توقف هنگام جدا شدن هدفون
-- اکولایزر، تقویت باس، صدای فراگیر و افزایش بلندی (بسته به دستگاه)
+### Playback
+- Background playback with notification and lock screen controls
+- Shuffle, repeat (off, all, one), 10 seconds forward and back
+- Queue with reorder and remove, "Play next" and "Add to queue"
+- Resumes where you left off
+- Sleep timer (minutes or end of track)
+- Speed and pitch control, skip silence
+- Pause when headphones are unplugged
+- Equalizer, bass boost, virtualizer and loudness (depending on the device)
 
-### پلیر
-- شش استایل: شیشه‌ای، صفحهٔ گرامافون، نوار کاست، تمام‌صفحه، دایره‌ای، مینیمال
-- موج صدای واقعی در سه حالت: میله‌ای، موجی، دایره‌ای
-- کشیدن کاور برای آهنگ قبلی/بعدی و دو ضربه برای ۱۰ ثانیه پرش
-- متن آهنگ: ویرایش، وارد کردن فایل LRC، هماهنگی خط‌به‌خط و پرش با لمس
+### Player
+- Six styles: Glass, Vinyl, Cassette, Immersive, Circle, Minimal
+- Live visualizer in three modes: bars, wave, radial
+- Swipe the cover for previous or next, double tap to jump 10 seconds
+- Lyrics: edit, import LRC files, line-by-line sync and tap to seek
 
-### ظاهر
-- ده پالت رنگ، شامل رنگ سیستم (اندروید ۱۲+) و رنگ کاور آهنگ
-- پنج استایل برنامه: شیشه‌ای، ساده، نئون، نرم، مینیمال
-- حالت روشن، تیره، سیستم و مشکی خالص AMOLED
-- تنظیم گردی گوشه‌ها، اندازهٔ متن و فهرست فشرده
-- فارسی (راست‌به‌چپ، فونت وزیرمتن) و انگلیسی
+### Appearance
+- Ten color palettes, including system colors (Android 12+) and album art colors
+- Five app styles: Glass, Solid, Neon, Soft, Minimal
+- Light, dark, system and pure black AMOLED modes
+- Adjustable corner radius, text size and compact list
 
-### داشبورد
-- آمار آهنگ‌ها، تعداد پخش، دقیقه‌های گوش‌داده‌شده و علاقه‌مندی‌ها
-- همهٔ تنظیمات در بخش‌های جداگانه
-- پشتیبان‌گیری و بازیابی تنظیمات، علاقه‌مندی‌ها و لیست‌ها
+### Dashboard
+- Statistics: songs, plays, minutes listened and favorites
+- All settings grouped into sections
+- Backup and restore of settings, favorites and playlists
 
-## مجوزها
-| مجوز | دلیل |
+## Permissions
+| Permission | Why |
 |---|---|
-| دسترسی به فایل‌های صوتی | خواندن آهنگ‌ها |
-| اعلان | کنترل پخش در اعلان |
-| ضبط صدا | فقط برای موج صدا؛ چیزی ذخیره نمی‌شود |
+| Audio files | Read your music |
+| Notifications | Playback controls in the notification |
+| Record audio | Visualizer only; nothing is stored |
 
-## ساخت APK
-به JDK 17، Android SDK 35 و Gradle 8.9 نیاز است.
+## Build the APK
+Requires JDK 17, Android SDK 35 and Gradle 8.9.
 
 ```bash
 gradle assembleRelease
 ```
 
-خروجی: `app/build/outputs/apk/release/VibeMusic-v2.0.0-release.apk`
+Output: `app/build/outputs/apk/release/VibeMusic-v2.0.0-release.apk`
 
-### امضای انتشار
-بدون کلید اختصاصی، APK با کلید debug امضا می‌شود. این کلید روی هر سیستم فرق دارد، پس نسخهٔ جدید روی قبلی نصب نمی‌شود.
-برای انتشار، این متغیرها را تنظیم کنید: `KEYSTORE_FILE`، `KEYSTORE_PASSWORD`، `KEY_ALIAS`، `KEY_PASSWORD`.
+### Release signing
+Without your own key, the APK is signed with the debug key. That key differs between machines, so a new build will not install over an older one.
+For releases, set `KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`.
 
-ساخت کلید:
+Create a key:
 
 ```bash
 keytool -genkeypair -v -keystore vibe.jks -alias vibe -keyalg RSA -keysize 2048 -validity 10000
 ```
 
-در GitHub این Secretها را اضافه کنید: `KEYSTORE_BASE64` (خروجی `base64 -w0 vibe.jks`)، `KEYSTORE_PASSWORD`، `KEY_ALIAS`، `KEY_PASSWORD`.
+On GitHub, add these secrets: `KEYSTORE_BASE64` (the output of `base64 -w0 vibe.jks`), `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
 
-### انتشار نسخه
-1. `versionCode` و `versionName` را در `app/build.gradle.kts` بالا ببرید.
-2. تگ بزنید و پوش کنید:
+### Publish a version
+1. Raise `versionCode` and `versionName` in `app/build.gradle.kts`.
+2. Create and push a tag:
    ```bash
    git tag v2.0.0 && git push origin v2.0.0
    ```
-   GitHub Actions فایل APK را می‌سازد و در بخش Releases منتشر می‌کند.
-
-## مجوز فونت
-وزیرمتن تحت [SIL Open Font License 1.1](licenses/Vazirmatn-OFL.txt).
+   GitHub Actions builds the APK and publishes it under Releases.

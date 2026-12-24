@@ -110,9 +110,9 @@ private fun Group.title(user: UserData): String = when (this) {
     is Group.Artist -> unknownArtist(name)
     is Group.Folder -> name
     is Group.UserPlaylist -> user.playlists.firstOrNull { it.id == id }?.name.orEmpty()
-    Group.RecentlyAdded -> tr("تازه اضافه‌شده", "Recently added")
-    Group.MostPlayed -> tr("پرپخش‌ترین‌ها", "Most played")
-    Group.RecentlyPlayed -> tr("اخیراً پخش‌شده", "Recently played")
+    Group.RecentlyAdded -> "Recently added"
+    Group.MostPlayed -> "Most played"
+    Group.RecentlyPlayed -> "Recently played"
 }
 
 @Composable
@@ -142,7 +142,7 @@ fun LibraryScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (group != null) {
-                IconButton({ onGroup(null) }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("بازگشت", "Back")) }
+                IconButton({ onGroup(null) }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
             }
             if (searching) {
                 OutlinedTextField(
@@ -150,7 +150,7 @@ fun LibraryScreen(
                     onValueChange = { query = it },
                     modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
                     singleLine = true,
-                    placeholder = { Text(tr("جست‌وجوی آهنگ، هنرمند، آلبوم", "Search songs, artists, albums")) },
+                    placeholder = { Text("Search songs, artists, albums") },
                 )
             } else {
                 Text(
@@ -164,16 +164,16 @@ fun LibraryScreen(
             IconButton({
                 searching = !searching
                 query = ""
-            }) { Icon(if (searching) Icons.Rounded.Close else Icons.Rounded.Search, tr("جست‌وجو", "Search")) }
+            }) { Icon(if (searching) Icons.Rounded.Close else Icons.Rounded.Search, "Search") }
             SortButton(model)
-            IconButton(onDashboard) { Icon(Icons.Rounded.Dashboard, tr("داشبورد", "Dashboard")) }
+            IconButton(onDashboard) { Icon(Icons.Rounded.Dashboard, "Dashboard") }
         }
 
         when {
-            !hasAccess -> Empty(tr("برای نمایش آهنگ‌ها دسترسی به فایل‌های صوتی لازم است.", "Audio access is needed to show your music.")) {
-                Button(onRequestAccess) { Text(tr("اجازهٔ دسترسی", "Allow access")) }
+            !hasAccess -> Empty("Audio access is needed to show your music.") {
+                Button(onRequestAccess) { Text("Allow access") }
             }
-            scanning && all.isEmpty() -> Empty(tr("در حال خواندن کتابخانه…", "Reading your library…")) {
+            scanning && all.isEmpty() -> Empty("Reading your library…") {
                 CircularProgressIndicator()
             }
             searching && query.isNotBlank() -> SongList(model, songs.search(query), onMenu)
@@ -188,8 +188,8 @@ fun LibraryScreen(
             )
             else -> {
                 val tabs = listOf(
-                    tr("آهنگ‌ها", "Songs"), tr("علاقه‌مندی", "Favorites"), tr("لیست‌ها", "Playlists"),
-                    tr("آلبوم‌ها", "Albums"), tr("هنرمندان", "Artists"), tr("پوشه‌ها", "Folders"),
+                    "Songs", "Favorites", "Playlists",
+                    "Albums", "Artists", "Folders",
                 )
                 ScrollableTabRow(selectedTabIndex = tab, containerColor = Color.Transparent, edgePadding = 8.dp) {
                     tabs.forEachIndexed { i, name -> Tab(tab == i, { tab = i }, text = { Text(name) }) }
@@ -212,7 +212,7 @@ private fun SortButton(model: MainViewModel) {
     val settings by model.store.settings.collectAsState()
     var open by remember { mutableStateOf(false) }
     androidx.compose.foundation.layout.Box {
-        IconButton({ open = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, tr("مرتب‌سازی", "Sort")) }
+        IconButton({ open = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, "Sort") }
         DropdownMenu(open, { open = false }) {
             SortBy.entries.forEach { by ->
                 DropdownMenuItem(
@@ -225,7 +225,7 @@ private fun SortButton(model: MainViewModel) {
                 )
             }
             DropdownMenuItem(
-                text = { Text(tr("نزولی", "Descending")) },
+                text = { Text("Descending") },
                 trailingIcon = { if (settings.sortDescending) Icon(Icons.Rounded.Check, null) },
                 onClick = {
                     model.store.edit { it.copy(sortDescending = !it.sortDescending) }
@@ -238,11 +238,11 @@ private fun SortButton(model: MainViewModel) {
 
 @Composable
 fun sortName(by: SortBy): String = when (by) {
-    SortBy.TITLE -> tr("نام", "Title")
-    SortBy.ARTIST -> tr("هنرمند", "Artist")
-    SortBy.ALBUM -> tr("آلبوم", "Album")
-    SortBy.DATE -> tr("تاریخ افزودن", "Date added")
-    SortBy.DURATION -> tr("مدت", "Duration")
+    SortBy.TITLE -> "Title"
+    SortBy.ARTIST -> "Artist"
+    SortBy.ALBUM -> "Album"
+    SortBy.DATE -> "Date added"
+    SortBy.DURATION -> "Duration"
 }
 
 @Composable
@@ -270,7 +270,7 @@ private fun SongList(
     Column(Modifier.fillMaxSize()) {
         header()
         if (songs.isEmpty()) {
-            Empty(tr("هنوز آهنگی اینجا نیست.", "Nothing here yet."))
+            Empty("Nothing here yet.")
             return@Column
         }
         LazyColumn(contentPadding = PaddingValues(bottom = 12.dp)) {
@@ -278,12 +278,12 @@ private fun SongList(
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Button({ model.player.play(songs, 0) }) {
                         Icon(Icons.Rounded.PlayArrow, null)
-                        Text(tr("پخش همه", "Play all"))
+                        Text("Play all")
                     }
                     Spacer(Modifier.width(8.dp))
                     FilledTonalButton({ model.player.play(songs, 0, shuffle = true) }) {
                         Icon(Icons.Rounded.Shuffle, null)
-                        Text(tr("تصادفی", "Shuffle"))
+                        Text("Shuffle")
                     }
                     Spacer(Modifier.weight(1f))
                     Text("${songs.size}", style = MaterialTheme.typography.labelLarge)
@@ -334,7 +334,7 @@ private fun SongRow(song: Song, current: Boolean, onClick: () -> Unit, onMenu: (
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        IconButton(onMenu) { Icon(Icons.Rounded.MoreVert, tr("بیشتر", "More")) }
+        IconButton(onMenu) { Icon(Icons.Rounded.MoreVert, "More") }
     }
 }
 
@@ -364,10 +364,10 @@ private fun GroupList(
     onOpen: (String) -> Unit,
 ) {
     val keys = remember(groups) { groups.keys.sortedWith(String.CASE_INSENSITIVE_ORDER) }
-    if (keys.isEmpty()) return Empty(tr("هنوز چیزی اینجا نیست.", "Nothing here yet."))
+    if (keys.isEmpty()) return Empty("Nothing here yet.")
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
         items(keys) { key ->
-            EntryRow(icon, label(key), "${groups[key]?.size ?: 0} ${tr("آهنگ", "songs")}") { onOpen(key) }
+            EntryRow(icon, label(key), "${groups[key]?.size ?: 0} songs") { onOpen(key) }
         }
     }
 }
@@ -377,20 +377,20 @@ private fun Playlists(model: MainViewModel, user: UserData, onGroup: (Group) -> 
     var creating by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
         item {
-            val smart = tr("لیست هوشمند", "Smart list")
-            EntryRow(Icons.Rounded.NewReleases, tr("تازه اضافه‌شده", "Recently added"), smart) { onGroup(Group.RecentlyAdded) }
-            EntryRow(Icons.Rounded.Whatshot, tr("پرپخش‌ترین‌ها", "Most played"), smart) { onGroup(Group.MostPlayed) }
-            EntryRow(Icons.Rounded.History, tr("اخیراً پخش‌شده", "Recently played"), smart) { onGroup(Group.RecentlyPlayed) }
-            EntryRow(Icons.Rounded.Add, tr("لیست پخش جدید", "New playlist"), "") { creating = true }
+            val smart = "Smart list"
+            EntryRow(Icons.Rounded.NewReleases, "Recently added", smart) { onGroup(Group.RecentlyAdded) }
+            EntryRow(Icons.Rounded.Whatshot, "Most played", smart) { onGroup(Group.MostPlayed) }
+            EntryRow(Icons.Rounded.History, "Recently played", smart) { onGroup(Group.RecentlyPlayed) }
+            EntryRow(Icons.Rounded.Add, "New playlist", "") { creating = true }
         }
         items(user.playlists) { p ->
-            EntryRow(Icons.AutoMirrored.Rounded.PlaylistPlay, p.name, "${p.songIds.size} ${tr("آهنگ", "songs")}") {
+            EntryRow(Icons.AutoMirrored.Rounded.PlaylistPlay, p.name, "${p.songIds.size} songs") {
                 onGroup(Group.UserPlaylist(p.id))
             }
         }
     }
     if (creating) {
-        NameDialog(tr("لیست پخش جدید", "New playlist"), "", { creating = false }) {
+        NameDialog("New playlist", "", { creating = false }) {
             model.store.createPlaylist(it)
             creating = false
         }
@@ -406,15 +406,15 @@ private fun PlaylistActions(model: MainViewModel, id: Long, onDeleted: () -> Uni
     Row(Modifier.padding(horizontal = 16.dp)) {
         TextButton({ renaming = true }) {
             Icon(Icons.Rounded.Edit, null)
-            Text(tr("تغییر نام", "Rename"))
+            Text("Rename")
         }
         TextButton({ deleting = true }) {
             Icon(Icons.Rounded.Delete, null)
-            Text(tr("حذف لیست", "Delete playlist"))
+            Text("Delete playlist")
         }
     }
     if (renaming) {
-        NameDialog(tr("تغییر نام", "Rename"), name, { renaming = false }) {
+        NameDialog("Rename", name, { renaming = false }) {
             model.store.renamePlaylist(id, it)
             renaming = false
         }
@@ -422,16 +422,16 @@ private fun PlaylistActions(model: MainViewModel, id: Long, onDeleted: () -> Uni
     if (deleting) {
         AlertDialog(
             onDismissRequest = { deleting = false },
-            title = { Text(tr("این لیست حذف شود؟", "Delete this playlist?")) },
+            title = { Text("Delete this playlist?") },
             text = { Text(name) },
             confirmButton = {
                 TextButton({
                     deleting = false
                     onDeleted()
                     model.store.deletePlaylist(id)
-                }) { Text(tr("حذف", "Delete")) }
+                }) { Text("Delete") }
             },
-            dismissButton = { TextButton({ deleting = false }) { Text(tr("انصراف", "Cancel")) } },
+            dismissButton = { TextButton({ deleting = false }) { Text("Cancel") } },
         )
     }
 }
@@ -444,8 +444,8 @@ fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onDone: (S
         title = { Text(title) },
         text = { OutlinedTextField(name, { name = it }, singleLine = true) },
         confirmButton = {
-            TextButton({ onDone(name) }, enabled = name.isNotBlank()) { Text(tr("ذخیره", "Save")) }
+            TextButton({ onDone(name) }, enabled = name.isNotBlank()) { Text("Save") }
         },
-        dismissButton = { TextButton(onDismiss) { Text(tr("انصراف", "Cancel")) } },
+        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
     )
 }

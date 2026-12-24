@@ -6,7 +6,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.Locale
 
 /** Single source of truth for settings and user data, shared by the UI and the playback service. */
 class Store private constructor(context: Context) {
@@ -21,10 +20,7 @@ class Store private constructor(context: Context) {
             runCatching { return Codec.decodeSettings(JSONObject(raw)) }
         }
         // First run of 2.x: carry over what 1.x stored.
-        val lang = prefs.getString("lang", null)
-            ?: if (Locale.getDefault().language == "fa") "FA" else "EN"
         return Settings(
-            lang = if (lang == "FA") Lang.FA else Lang.EN,
             themeMode = ThemeMode.entries.firstOrNull { it.name == prefs.getString("theme", null) }
                 ?: ThemeMode.SYSTEM,
         )

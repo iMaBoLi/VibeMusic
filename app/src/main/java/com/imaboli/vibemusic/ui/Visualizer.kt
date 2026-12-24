@@ -45,7 +45,7 @@ fun AudioVisualizer(style: VisualizerStyle, playing: Boolean, modifier: Modifier
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
     if (!granted) {
         TextButton({ launcher.launch(Manifest.permission.RECORD_AUDIO) }) {
-            Text(tr("برای نمایش موج صدا اجازه بده", "Allow audio capture to show the visualizer"))
+            Text("Allow audio capture to show the visualizer")
         }
         return
     }

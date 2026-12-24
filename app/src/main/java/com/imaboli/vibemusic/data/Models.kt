@@ -22,10 +22,8 @@ enum class Palette { AURORA, OCEAN, SUNSET, FOREST, ROSE, GOLD, GRAPE, MONO, DYN
 enum class AppStyle { GLASS, SOLID, NEON, SOFT, MINIMAL }
 enum class PlayerStyle { GLASS, VINYL, CASSETTE, IMMERSIVE, CIRCLE, MINIMAL }
 enum class VisualizerStyle { BARS, WAVE, RADIAL }
-enum class Lang { FA, EN }
 
 data class Settings(
-    val lang: Lang = Lang.FA,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val palette: Palette = Palette.AURORA,
     val appStyle: AppStyle = AppStyle.GLASS,

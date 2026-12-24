@@ -12,7 +12,7 @@ object Codec {
         enumValues<T>().firstOrNull { it.name == optString(key) } ?: def
 
     fun encode(s: Settings): JSONObject = JSONObject()
-        .put("lang", s.lang.name).put("themeMode", s.themeMode.name).put("palette", s.palette.name)
+        .put("themeMode", s.themeMode.name).put("palette", s.palette.name)
         .put("appStyle", s.appStyle.name).put("playerStyle", s.playerStyle.name).put("amoled", s.amoled)
         .put("cornerRadius", s.cornerRadius).put("fontScale", s.fontScale.toDouble())
         .put("compactList", s.compactList).put("visualizer", s.visualizer)
@@ -25,7 +25,6 @@ object Codec {
         .put("sortBy", s.sortBy.name).put("sortDescending", s.sortDescending)
 
     fun decodeSettings(o: JSONObject, d: Settings = Settings()): Settings = Settings(
-        lang = o.enum("lang", d.lang),
         themeMode = o.enum("themeMode", d.themeMode),
         palette = o.enum("palette", d.palette),
         appStyle = o.enum("appStyle", d.appStyle),

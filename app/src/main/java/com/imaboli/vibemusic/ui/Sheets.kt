@@ -89,23 +89,23 @@ fun SongMenuSheet(model: MainViewModel, menu: SongMenu, onDismiss: () -> Unit, o
     }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Text(song.title, Modifier.padding(horizontal = 24.dp), style = MaterialTheme.typography.titleMedium)
-        Action(Icons.Rounded.SkipNext, tr("پخش بعدی", "Play next")) { done { model.player.playNext(song) } }
-        Action(Icons.AutoMirrored.Rounded.QueueMusic, tr("افزودن به صف", "Add to queue")) { done { model.player.enqueue(song) } }
+        Action(Icons.Rounded.SkipNext, "Play next") { done { model.player.playNext(song) } }
+        Action(Icons.AutoMirrored.Rounded.QueueMusic, "Add to queue") { done { model.player.enqueue(song) } }
         Action(
             Icons.Rounded.Favorite,
-            if (song.id in user.favorites) tr("حذف از علاقه‌مندی", "Remove from favorites")
-            else tr("افزودن به علاقه‌مندی", "Add to favorites"),
+            if (song.id in user.favorites) "Remove from favorites"
+            else "Add to favorites",
         ) { done { model.store.toggleFavorite(song.id) } }
-        Action(Icons.AutoMirrored.Rounded.PlaylistAdd, tr("افزودن به لیست پخش", "Add to playlist")) {
+        Action(Icons.AutoMirrored.Rounded.PlaylistAdd, "Add to playlist") {
             done { onSheet(Sheet.AddToPlaylist(song.id)) }
         }
         menu.playlistId?.let { id ->
-            Action(Icons.Rounded.RemoveCircle, tr("حذف از این لیست", "Remove from this playlist")) {
+            Action(Icons.Rounded.RemoveCircle, "Remove from this playlist") {
                 done { model.store.removeFromPlaylist(id, song.id) }
             }
         }
-        Action(Icons.Rounded.Share, tr("اشتراک‌گذاری", "Share")) { done { shareSong(context, song) } }
-        Action(Icons.Rounded.Info, tr("اطلاعات فایل", "Details")) { done { onSheet(Sheet.Details(song)) } }
+        Action(Icons.Rounded.Share, "Share") { done { shareSong(context, song) } }
+        Action(Icons.Rounded.Info, "Details") { done { onSheet(Sheet.Details(song)) } }
     }
 }
 
@@ -135,8 +135,8 @@ private fun QueueContent(model: MainViewModel) {
     val state by model.player.state.collectAsState()
     val list = rememberLazyListState(state.index.coerceAtLeast(0))
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(tr("صف پخش", "Queue"), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-        TextButton({ model.clearQueue() }) { Text(tr("پاک کردن", "Clear")) }
+        Text("Queue", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+        TextButton({ model.clearQueue() }) { Text("Clear") }
     }
     LazyColumn(Modifier.heightIn(max = 420.dp), state = list) {
         itemsIndexed(state.queue) { i, item ->
@@ -149,12 +149,12 @@ private fun QueueContent(model: MainViewModel) {
                     color = if (i == state.index) MaterialTheme.colorScheme.primary else Color.Unspecified,
                 )
                 IconButton({ model.player.move(i, i - 1) }, enabled = i > 0) {
-                    Icon(Icons.Rounded.KeyboardArrowUp, tr("بالا", "Up"))
+                    Icon(Icons.Rounded.KeyboardArrowUp, "Up")
                 }
                 IconButton({ model.player.move(i, i + 1) }, enabled = i < state.queue.lastIndex) {
-                    Icon(Icons.Rounded.KeyboardArrowDown, tr("پایین", "Down"))
+                    Icon(Icons.Rounded.KeyboardArrowDown, "Down")
                 }
-                IconButton({ model.player.remove(i) }) { Icon(Icons.Rounded.Close, tr("حذف", "Remove")) }
+                IconButton({ model.player.remove(i) }) { Icon(Icons.Rounded.Close, "Remove") }
             }
         }
     }
@@ -169,20 +169,20 @@ private fun SleepContent() {
             delay(1000)
         }
     }
-    Title(tr("تایمر خواب", "Sleep timer"))
+    Title("Sleep timer")
     Text(
         when {
-            sleep.afterTrack -> tr("پخش بعد از این آهنگ متوقف می‌شود", "Stops after this track")
-            sleep.endsAt != null -> tr("زمان باقی‌مانده: ", "Time left: ") + formatTime(remaining)
-            else -> tr("خاموش", "Off")
+            sleep.afterTrack -> "Stops after this track"
+            sleep.endsAt != null -> "Time left: " + formatTime(remaining)
+            else -> "Off"
         },
     )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(5, 10, 15, 30, 45, 60, 90).forEach { m ->
-            AssistChip({ SleepTimer.minutes(m) }, { Text("$m ${tr("دقیقه", "min")}") })
+            AssistChip({ SleepTimer.minutes(m) }, { Text("$m min") })
         }
-        AssistChip({ SleepTimer.afterTrack() }, { Text(tr("پایان آهنگ", "End of track")) })
-        if (sleep.active) AssistChip({ SleepTimer.cancel() }, { Text(tr("لغو", "Cancel")) })
+        AssistChip({ SleepTimer.afterTrack() }, { Text("End of track") })
+        if (sleep.active) AssistChip({ SleepTimer.cancel() }, { Text("Cancel") })
     }
 }
 
@@ -193,7 +193,7 @@ private fun LyricsContent(model: MainViewModel) {
     val id = state.current?.id ?: return
     // Files opened from other apps have a URI as their id, which is not a usable file name.
     if (!id.all { it.isDigit() }) {
-        Text(tr("متن آهنگ فقط برای آهنگ‌های کتابخانه ذخیره می‌شود.", "Lyrics are available for library songs only."))
+        Text("Lyrics are available for library songs only.")
         return
     }
     var raw by remember(id) { mutableStateOf(Lyrics.load(context, id).orEmpty()) }
@@ -209,15 +209,15 @@ private fun LyricsContent(model: MainViewModel) {
         draft = text
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(tr("متن آهنگ", "Lyrics"), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-        TextButton({ importer.launch(arrayOf("*/*")) }) { Text(tr("وارد کردن LRC", "Import LRC")) }
+        Text("Lyrics", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+        TextButton({ importer.launch(arrayOf("*/*")) }) { Text("Import LRC") }
         TextButton({
             if (editing) {
                 Lyrics.save(context, id, draft)
                 raw = draft
             } else draft = raw
             editing = !editing
-        }) { Text(if (editing) tr("ذخیره", "Save") else tr("ویرایش", "Edit")) }
+        }) { Text(if (editing) "Save" else "Edit") }
     }
     if (editing) {
         OutlinedTextField(
@@ -230,7 +230,7 @@ private fun LyricsContent(model: MainViewModel) {
     }
     val lines = remember(raw) { Lyrics.parse(raw) }
     if (lines.isEmpty()) {
-        Text(tr("متنی ثبت نشده است.", "No lyrics yet."))
+        Text("No lyrics yet.")
         return
     }
     val position by produceState(model.player.position, id) {
@@ -261,8 +261,8 @@ private fun LyricsContent(model: MainViewModel) {
 private fun AddContent(model: MainViewModel, songId: String, onDismiss: () -> Unit) {
     val user by model.store.user.collectAsState()
     var creating by remember { mutableStateOf(false) }
-    Title(tr("افزودن به لیست پخش", "Add to playlist"))
-    TextButton({ creating = true }) { Text(tr("+ لیست جدید", "+ New playlist")) }
+    Title("Add to playlist")
+    TextButton({ creating = true }) { Text("+ New playlist") }
     LazyColumn(Modifier.heightIn(max = 360.dp)) {
         itemsIndexed(user.playlists) { _, p ->
             Action(Icons.AutoMirrored.Rounded.QueueMusic, p.name) {
@@ -272,7 +272,7 @@ private fun AddContent(model: MainViewModel, songId: String, onDismiss: () -> Un
         }
     }
     if (creating) {
-        NameDialog(tr("لیست پخش جدید", "New playlist"), "", { creating = false }) {
+        NameDialog("New playlist", "", { creating = false }) {
             model.store.createPlaylist(it, listOf(songId))
             creating = false
             onDismiss()
@@ -282,15 +282,15 @@ private fun AddContent(model: MainViewModel, songId: String, onDismiss: () -> Un
 
 @Composable
 private fun DetailsContent(song: Song) {
-    Title(tr("اطلاعات فایل", "Details"))
+    Title("Details")
     listOf(
-        tr("نام", "Title") to song.title,
-        tr("هنرمند", "Artist") to unknownArtist(song.artist),
-        tr("آلبوم", "Album") to unknownAlbum(song.album),
-        tr("پوشه", "Folder") to song.folder,
-        tr("مدت", "Duration") to formatTime(song.duration),
-        tr("سال", "Year") to if (song.year > 0) song.year.toString() else "—",
-        tr("حجم", "Size") to "%.1f MB".format(song.size / 1_048_576.0),
+        "Title" to song.title,
+        "Artist" to unknownArtist(song.artist),
+        "Album" to unknownAlbum(song.album),
+        "Folder" to song.folder,
+        "Duration" to formatTime(song.duration),
+        "Year" to if (song.year > 0) song.year.toString() else "—",
+        "Size" to english("%.1f MB", song.size / 1_048_576.0),
     ).forEach { (label, value) ->
         Column(Modifier.padding(vertical = 4.dp)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

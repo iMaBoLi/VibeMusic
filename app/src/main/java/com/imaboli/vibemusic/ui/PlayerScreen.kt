@@ -55,7 +55,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
@@ -80,10 +79,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.imaboli.vibemusic.MainViewModel
 import com.imaboli.vibemusic.data.PlayerStyle
@@ -119,14 +116,12 @@ fun MiniPlayer(model: MainViewModel, onOpen: () -> Unit) {
                 Text(track.title, Modifier.basicMarquee(), maxLines = 1, style = MaterialTheme.typography.titleSmall)
                 Text(unknownArtist(track.artist), maxLines = 1, style = MaterialTheme.typography.bodySmall)
             }
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Row {
-                    IconButton({ model.player.previous() }) { Icon(Icons.Rounded.SkipPrevious, tr("قبلی", "Previous")) }
-                    IconButton({ model.player.toggle() }) {
-                        Icon(if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, tr("پخش و توقف", "Play or pause"))
-                    }
-                    IconButton({ model.player.next() }) { Icon(Icons.Rounded.SkipNext, tr("بعدی", "Next")) }
+            Row {
+                IconButton({ model.player.previous() }) { Icon(Icons.Rounded.SkipPrevious, "Previous") }
+                IconButton({ model.player.toggle() }) {
+                    Icon(if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play or pause")
                 }
+                IconButton({ model.player.next() }) { Icon(Icons.Rounded.SkipNext, "Next") }
             }
         }
         LinearProgressIndicator(
@@ -161,7 +156,7 @@ fun PlayerScreen(model: MainViewModel, onClose: () -> Unit, onSheet: (Sheet) -> 
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClose) { Icon(Icons.Rounded.KeyboardArrowDown, tr("بستن", "Close")) }
+                IconButton(onClose) { Icon(Icons.Rounded.KeyboardArrowDown, "Close") }
                 Text(
                     "${state.index + 1} / ${state.queue.size}",
                     Modifier.weight(1f),
@@ -208,7 +203,7 @@ fun PlayerScreen(model: MainViewModel, onClose: () -> Unit, onSheet: (Sheet) -> 
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (state.error) {
-                Text(tr("پخش این فایل ممکن نشد", "This file could not be played"), color = MaterialTheme.colorScheme.error)
+                Text("This file could not be played", color = MaterialTheme.colorScheme.error)
             }
             if (settings.visualizer && visible) {
                 AudioVisualizer(settings.visualizerStyle, state.playing, Modifier.fillMaxWidth().height(72.dp))
@@ -223,19 +218,19 @@ fun PlayerScreen(model: MainViewModel, onClose: () -> Unit, onSheet: (Sheet) -> 
                 IconButton({ model.store.toggleFavorite(track.id) }) {
                     Icon(
                         if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        tr("علاقه‌مندی", "Favorite"),
+                        "Favorite",
                         tint = if (favorite) MaterialTheme.colorScheme.primary else androidx.compose.material3.LocalContentColor.current,
                     )
                 }
                 if (song != null) {
                     IconButton({ onSheet(Sheet.AddToPlaylist(song.id)) }) {
-                        Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, tr("افزودن به لیست", "Add to playlist"))
+                        Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, "Add to playlist")
                     }
                 }
-                IconButton({ onSheet(Sheet.LyricsSheet) }) { Icon(Icons.Rounded.Lyrics, tr("متن آهنگ", "Lyrics")) }
-                IconButton({ onSheet(Sheet.Queue) }) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, tr("صف پخش", "Queue")) }
-                IconButton({ onSheet(Sheet.Sleep) }) { Icon(Icons.Rounded.Bedtime, tr("تایمر خواب", "Sleep timer")) }
-                IconButton({ onSheet(Sheet.Speed) }) { Icon(Icons.Rounded.Speed, tr("سرعت", "Speed")) }
+                IconButton({ onSheet(Sheet.LyricsSheet) }) { Icon(Icons.Rounded.Lyrics, "Lyrics") }
+                IconButton({ onSheet(Sheet.Queue) }) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, "Queue") }
+                IconButton({ onSheet(Sheet.Sleep) }) { Icon(Icons.Rounded.Bedtime, "Sleep timer") }
+                IconButton({ onSheet(Sheet.Speed) }) { Icon(Icons.Rounded.Speed, "Speed") }
             }
         }
     }
@@ -260,7 +255,7 @@ private fun Modifier.trackGestures(model: MainViewModel): Modifier = this
 private fun StyleMenu(model: MainViewModel) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton({ open = true }) { Icon(Icons.Rounded.Palette, tr("استایل پلیر", "Player style")) }
+        IconButton({ open = true }) { Icon(Icons.Rounded.Palette, "Player style") }
         DropdownMenu(open, { open = false }) {
             PlayerStyle.entries.forEach { style ->
                 DropdownMenuItem(
@@ -277,12 +272,12 @@ private fun StyleMenu(model: MainViewModel) {
 
 @Composable
 fun playerStyleName(style: PlayerStyle): String = when (style) {
-    PlayerStyle.GLASS -> tr("شیشه‌ای", "Glass")
-    PlayerStyle.VINYL -> tr("صفحهٔ گرامافون", "Vinyl")
-    PlayerStyle.CASSETTE -> tr("نوار کاست", "Cassette")
-    PlayerStyle.IMMERSIVE -> tr("تمام‌صفحه", "Immersive")
-    PlayerStyle.CIRCLE -> tr("دایره‌ای", "Circle")
-    PlayerStyle.MINIMAL -> tr("مینیمال", "Minimal")
+    PlayerStyle.GLASS -> "Glass"
+    PlayerStyle.VINYL -> "Vinyl"
+    PlayerStyle.CASSETTE -> "Cassette"
+    PlayerStyle.IMMERSIVE -> "Immersive"
+    PlayerStyle.CIRCLE -> "Circle"
+    PlayerStyle.MINIMAL -> "Minimal"
 }
 
 /** Degrees that keep advancing while something plays. Read it only while drawing. */
@@ -372,21 +367,19 @@ private fun SeekBar(position: Long, duration: Long, onSeek: (Long) -> Unit) {
     var dragging by remember { mutableStateOf<Float?>(null) }
     val max = duration.coerceAtLeast(1).toFloat()
     val value = dragging ?: position.toFloat().coerceIn(0f, max)
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Column(Modifier.fillMaxWidth()) {
-            Slider(
-                value = value,
-                onValueChange = { dragging = it },
-                onValueChangeFinished = {
-                    dragging?.let { onSeek(it.toLong()) }
-                    dragging = null
-                },
-                valueRange = 0f..max,
-            )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(formatTime(value.toLong()), style = MaterialTheme.typography.labelMedium)
-                Text(formatTime(duration), style = MaterialTheme.typography.labelMedium)
-            }
+    Column(Modifier.fillMaxWidth()) {
+        Slider(
+            value = value,
+            onValueChange = { dragging = it },
+            onValueChangeFinished = {
+                dragging?.let { onSeek(it.toLong()) }
+                dragging = null
+            },
+            valueRange = 0f..max,
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(formatTime(value.toLong()), style = MaterialTheme.typography.labelMedium)
+            Text(formatTime(duration), style = MaterialTheme.typography.labelMedium)
         }
     }
 }
@@ -395,37 +388,35 @@ private fun SeekBar(position: Long, duration: Long, onSeek: (Long) -> Unit) {
 private fun Controls(model: MainViewModel, state: PlayerState) {
     val c = MaterialTheme.colorScheme
     val idle = c.onSurfaceVariant
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
-                IconButton({ model.player.toggleShuffle() }) {
-                    Icon(Icons.Rounded.Shuffle, tr("تصادفی", "Shuffle"), tint = if (state.shuffle) c.primary else idle)
-                }
-                IconButton({ model.player.previous() }) {
-                    Icon(Icons.Rounded.SkipPrevious, tr("قبلی", "Previous"), Modifier.size(36.dp))
-                }
-                FilledIconButton({ model.player.toggle() }, Modifier.size(72.dp)) {
-                    Icon(
-                        if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        tr("پخش و توقف", "Play or pause"),
-                        Modifier.size(40.dp),
-                    )
-                }
-                IconButton({ model.player.next() }) {
-                    Icon(Icons.Rounded.SkipNext, tr("بعدی", "Next"), Modifier.size(36.dp))
-                }
-                IconButton({ model.player.cycleRepeat() }) {
-                    Icon(
-                        if (state.repeat == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                        tr("تکرار", "Repeat"),
-                        tint = if (state.repeat == Player.REPEAT_MODE_OFF) idle else c.primary,
-                    )
-                }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
+            IconButton({ model.player.toggleShuffle() }) {
+                Icon(Icons.Rounded.Shuffle, "Shuffle", tint = if (state.shuffle) c.primary else idle)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(48.dp)) {
-                IconButton({ model.player.seekBy(-10_000) }) { Icon(Icons.Rounded.Replay10, tr("۱۰ ثانیه عقب", "Back 10s")) }
-                IconButton({ model.player.seekBy(10_000) }) { Icon(Icons.Rounded.Forward10, tr("۱۰ ثانیه جلو", "Forward 10s")) }
+            IconButton({ model.player.previous() }) {
+                Icon(Icons.Rounded.SkipPrevious, "Previous", Modifier.size(36.dp))
             }
+            FilledIconButton({ model.player.toggle() }, Modifier.size(72.dp)) {
+                Icon(
+                    if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    "Play or pause",
+                    Modifier.size(40.dp),
+                )
+            }
+            IconButton({ model.player.next() }) {
+                Icon(Icons.Rounded.SkipNext, "Next", Modifier.size(36.dp))
+            }
+            IconButton({ model.player.cycleRepeat() }) {
+                Icon(
+                    if (state.repeat == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                    "Repeat",
+                    tint = if (state.repeat == Player.REPEAT_MODE_OFF) idle else c.primary,
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(48.dp)) {
+            IconButton({ model.player.seekBy(-10_000) }) { Icon(Icons.Rounded.Replay10, "Back 10s") }
+            IconButton({ model.player.seekBy(10_000) }) { Icon(Icons.Rounded.Forward10, "Forward 10s") }
         }
     }
 }
