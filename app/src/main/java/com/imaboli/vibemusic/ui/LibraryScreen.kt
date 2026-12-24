@@ -1,0 +1,451 @@
+@file:OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
+
+package com.imaboli.vibemusic.ui
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.NewReleases
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Whatshot
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.imaboli.vibemusic.MainViewModel
+import com.imaboli.vibemusic.data.Song
+import com.imaboli.vibemusic.data.SortBy
+import com.imaboli.vibemusic.data.UserData
+import com.imaboli.vibemusic.data.search
+import com.imaboli.vibemusic.data.visible
+
+/** A list of tracks opened from one of the tabs. */
+sealed interface Group {
+    data class Album(val name: String) : Group
+    data class Artist(val name: String) : Group
+    data class Folder(val name: String) : Group
+    data class UserPlaylist(val id: Long) : Group
+    data object RecentlyAdded : Group
+    data object MostPlayed : Group
+    data object RecentlyPlayed : Group
+}
+
+data class SongMenu(val song: Song, val playlistId: Long? = null)
+
+private fun Group.songs(all: List<Song>, user: UserData): List<Song> {
+    val byId = all.associateBy { it.id }
+    return when (this) {
+        is Group.Album -> all.filter { it.album == name }.sortedBy { it.track }
+        is Group.Artist -> all.filter { it.artist == name }
+        is Group.Folder -> all.filter { it.folder == name }
+        is Group.UserPlaylist -> user.playlists.firstOrNull { it.id == id }?.songIds?.mapNotNull { byId[it] }.orEmpty()
+        Group.RecentlyAdded -> all.sortedByDescending { it.dateAdded }.take(100)
+        Group.MostPlayed -> user.playCounts.entries.sortedByDescending { it.value }.mapNotNull { byId[it.key] }.take(100)
+        Group.RecentlyPlayed -> user.recent.mapNotNull { byId[it] }
+    }
+}
+
+@Composable
+private fun Group.title(user: UserData): String = when (this) {
+    is Group.Album -> unknownAlbum(name)
+    is Group.Artist -> unknownArtist(name)
+    is Group.Folder -> name
+    is Group.UserPlaylist -> user.playlists.firstOrNull { it.id == id }?.name.orEmpty()
+    Group.RecentlyAdded -> tr("تازه اضافه‌شده", "Recently added")
+    Group.MostPlayed -> tr("پرپخش‌ترین‌ها", "Most played")
+    Group.RecentlyPlayed -> tr("اخیراً پخش‌شده", "Recently played")
+}
+
+@Composable
+fun LibraryScreen(
+    model: MainViewModel,
+    group: Group?,
+    onGroup: (Group?) -> Unit,
+    onDashboard: () -> Unit,
+    onMenu: (SongMenu) -> Unit,
+    onRequestAccess: () -> Unit,
+    hasAccess: Boolean,
+) {
+    val all by model.songs.collectAsState()
+    val scanning by model.scanning.collectAsState()
+    val settings by model.store.settings.collectAsState()
+    val user by model.store.user.collectAsState()
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val songs = remember(all, settings.hiddenFolders, settings.minDurationSec, settings.sortBy, settings.sortDescending) {
+        all.visible(settings)
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (group != null) {
+                IconButton({ onGroup(null) }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("بازگشت", "Back")) }
+            }
+            if (searching) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                    singleLine = true,
+                    placeholder = { Text(tr("جست‌وجوی آهنگ، هنرمند، آلبوم", "Search songs, artists, albums")) },
+                )
+            } else {
+                Text(
+                    group?.title(user) ?: "Vibe Music",
+                    Modifier.weight(1f).padding(horizontal = 8.dp),
+                    style = MaterialTheme.typography.headlineSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            IconButton({
+                searching = !searching
+                query = ""
+            }) { Icon(if (searching) Icons.Rounded.Close else Icons.Rounded.Search, tr("جست‌وجو", "Search")) }
+            SortButton(model)
+            IconButton(onDashboard) { Icon(Icons.Rounded.Dashboard, tr("داشبورد", "Dashboard")) }
+        }
+
+        when {
+            !hasAccess -> Empty(tr("برای نمایش آهنگ‌ها دسترسی به فایل‌های صوتی لازم است.", "Audio access is needed to show your music.")) {
+                Button(onRequestAccess) { Text(tr("اجازهٔ دسترسی", "Allow access")) }
+            }
+            scanning && all.isEmpty() -> Empty(tr("در حال خواندن کتابخانه…", "Reading your library…")) {
+                CircularProgressIndicator()
+            }
+            searching && query.isNotBlank() -> SongList(model, songs.search(query), onMenu)
+            group != null -> SongList(
+                model,
+                group.songs(songs, user),
+                onMenu,
+                playlistId = (group as? Group.UserPlaylist)?.id,
+                header = {
+                    if (group is Group.UserPlaylist) PlaylistActions(model, group.id) { onGroup(null) }
+                },
+            )
+            else -> {
+                val tabs = listOf(
+                    tr("آهنگ‌ها", "Songs"), tr("علاقه‌مندی", "Favorites"), tr("لیست‌ها", "Playlists"),
+                    tr("آلبوم‌ها", "Albums"), tr("هنرمندان", "Artists"), tr("پوشه‌ها", "Folders"),
+                )
+                ScrollableTabRow(selectedTabIndex = tab, containerColor = Color.Transparent, edgePadding = 8.dp) {
+                    tabs.forEachIndexed { i, name -> Tab(tab == i, { tab = i }, text = { Text(name) }) }
+                }
+                when (tab) {
+                    0 -> SongList(model, songs, onMenu)
+                    1 -> SongList(model, songs.filter { it.id in user.favorites }, onMenu)
+                    2 -> Playlists(model, user, onGroup)
+                    3 -> GroupList(songs.groupBy { it.album }, Icons.Rounded.Album, { unknownAlbum(it) }) { onGroup(Group.Album(it)) }
+                    4 -> GroupList(songs.groupBy { it.artist }, Icons.Rounded.Person, { unknownArtist(it) }) { onGroup(Group.Artist(it)) }
+                    else -> GroupList(songs.groupBy { it.folder }, Icons.Rounded.Folder, { it }) { onGroup(Group.Folder(it)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SortButton(model: MainViewModel) {
+    val settings by model.store.settings.collectAsState()
+    var open by remember { mutableStateOf(false) }
+    androidx.compose.foundation.layout.Box {
+        IconButton({ open = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, tr("مرتب‌سازی", "Sort")) }
+        DropdownMenu(open, { open = false }) {
+            SortBy.entries.forEach { by ->
+                DropdownMenuItem(
+                    text = { Text(sortName(by)) },
+                    trailingIcon = { if (settings.sortBy == by) Icon(Icons.Rounded.Check, null) },
+                    onClick = {
+                        model.store.edit { it.copy(sortBy = by) }
+                        open = false
+                    },
+                )
+            }
+            DropdownMenuItem(
+                text = { Text(tr("نزولی", "Descending")) },
+                trailingIcon = { if (settings.sortDescending) Icon(Icons.Rounded.Check, null) },
+                onClick = {
+                    model.store.edit { it.copy(sortDescending = !it.sortDescending) }
+                    open = false
+                },
+            )
+        }
+    }
+}
+
+@Composable
+fun sortName(by: SortBy): String = when (by) {
+    SortBy.TITLE -> tr("نام", "Title")
+    SortBy.ARTIST -> tr("هنرمند", "Artist")
+    SortBy.ALBUM -> tr("آلبوم", "Album")
+    SortBy.DATE -> tr("تاریخ افزودن", "Date added")
+    SortBy.DURATION -> tr("مدت", "Duration")
+}
+
+@Composable
+private fun Empty(text: String, action: @Composable () -> Unit = {}) {
+    Column(
+        Modifier.fillMaxSize().padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(text, textAlign = TextAlign.Center)
+        Spacer(Modifier.size(16.dp))
+        action()
+    }
+}
+
+@Composable
+private fun SongList(
+    model: MainViewModel,
+    songs: List<Song>,
+    onMenu: (SongMenu) -> Unit,
+    playlistId: Long? = null,
+    header: @Composable () -> Unit = {},
+) {
+    val state by model.player.state.collectAsState()
+    Column(Modifier.fillMaxSize()) {
+        header()
+        if (songs.isEmpty()) {
+            Empty(tr("هنوز آهنگی اینجا نیست.", "Nothing here yet."))
+            return@Column
+        }
+        LazyColumn(contentPadding = PaddingValues(bottom = 12.dp)) {
+            item {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Button({ model.player.play(songs, 0) }) {
+                        Icon(Icons.Rounded.PlayArrow, null)
+                        Text(tr("پخش همه", "Play all"))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    FilledTonalButton({ model.player.play(songs, 0, shuffle = true) }) {
+                        Icon(Icons.Rounded.Shuffle, null)
+                        Text(tr("تصادفی", "Shuffle"))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text("${songs.size}", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+            itemsIndexed(songs) { index, song ->
+                SongRow(
+                    song = song,
+                    current = state.current?.id == song.id,
+                    onClick = { model.player.play(songs, index) },
+                    onMenu = { onMenu(SongMenu(song, playlistId)) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SongRow(song: Song, current: Boolean, onClick: () -> Unit, onMenu: () -> Unit) {
+    val vibe = LocalVibe.current
+    val pad = if (vibe.compact) 4.dp else 8.dp
+    Row(
+        Modifier.fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = pad / 2)
+            .vibeSurface(vibe.radius.coerceAtMost(28))
+            .combinedClickable(onClick = onClick, onLongClick = onMenu)
+            .padding(start = 8.dp, top = pad, bottom = pad),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Artwork(
+            song.uri,
+            Modifier.size(if (vibe.compact) 40.dp else 54.dp).clip(RoundedCornerShape((vibe.radius / 2).dp)),
+            size = 128,
+        )
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(
+                song.title,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = if (current) MaterialTheme.colorScheme.primary else Color.Unspecified,
+                style = MaterialTheme.typography.titleSmall,
+            )
+            Text(
+                "${unknownArtist(song.artist)} • ${formatTime(song.duration)}",
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        IconButton(onMenu) { Icon(Icons.Rounded.MoreVert, tr("بیشتر", "More")) }
+    }
+}
+
+@Composable
+private fun EntryRow(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .vibeSurface()
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, Modifier.size(36.dp).clip(CircleShape), tint = MaterialTheme.colorScheme.primary)
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun GroupList(
+    groups: Map<String, List<Song>>,
+    icon: ImageVector,
+    label: @Composable (String) -> String,
+    onOpen: (String) -> Unit,
+) {
+    val keys = remember(groups) { groups.keys.sortedWith(String.CASE_INSENSITIVE_ORDER) }
+    if (keys.isEmpty()) return Empty(tr("هنوز چیزی اینجا نیست.", "Nothing here yet."))
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
+        items(keys) { key ->
+            EntryRow(icon, label(key), "${groups[key]?.size ?: 0} ${tr("آهنگ", "songs")}") { onOpen(key) }
+        }
+    }
+}
+
+@Composable
+private fun Playlists(model: MainViewModel, user: UserData, onGroup: (Group) -> Unit) {
+    var creating by remember { mutableStateOf(false) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
+        item {
+            val smart = tr("لیست هوشمند", "Smart list")
+            EntryRow(Icons.Rounded.NewReleases, tr("تازه اضافه‌شده", "Recently added"), smart) { onGroup(Group.RecentlyAdded) }
+            EntryRow(Icons.Rounded.Whatshot, tr("پرپخش‌ترین‌ها", "Most played"), smart) { onGroup(Group.MostPlayed) }
+            EntryRow(Icons.Rounded.History, tr("اخیراً پخش‌شده", "Recently played"), smart) { onGroup(Group.RecentlyPlayed) }
+            EntryRow(Icons.Rounded.Add, tr("لیست پخش جدید", "New playlist"), "") { creating = true }
+        }
+        items(user.playlists) { p ->
+            EntryRow(Icons.AutoMirrored.Rounded.PlaylistPlay, p.name, "${p.songIds.size} ${tr("آهنگ", "songs")}") {
+                onGroup(Group.UserPlaylist(p.id))
+            }
+        }
+    }
+    if (creating) {
+        NameDialog(tr("لیست پخش جدید", "New playlist"), "", { creating = false }) {
+            model.store.createPlaylist(it)
+            creating = false
+        }
+    }
+}
+
+@Composable
+private fun PlaylistActions(model: MainViewModel, id: Long, onDeleted: () -> Unit) {
+    val user by model.store.user.collectAsState()
+    var renaming by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    val name = user.playlists.firstOrNull { it.id == id }?.name ?: return
+    Row(Modifier.padding(horizontal = 16.dp)) {
+        TextButton({ renaming = true }) {
+            Icon(Icons.Rounded.Edit, null)
+            Text(tr("تغییر نام", "Rename"))
+        }
+        TextButton({ deleting = true }) {
+            Icon(Icons.Rounded.Delete, null)
+            Text(tr("حذف لیست", "Delete playlist"))
+        }
+    }
+    if (renaming) {
+        NameDialog(tr("تغییر نام", "Rename"), name, { renaming = false }) {
+            model.store.renamePlaylist(id, it)
+            renaming = false
+        }
+    }
+    if (deleting) {
+        AlertDialog(
+            onDismissRequest = { deleting = false },
+            title = { Text(tr("این لیست حذف شود؟", "Delete this playlist?")) },
+            text = { Text(name) },
+            confirmButton = {
+                TextButton({
+                    deleting = false
+                    onDeleted()
+                    model.store.deletePlaylist(id)
+                }) { Text(tr("حذف", "Delete")) }
+            },
+            dismissButton = { TextButton({ deleting = false }) { Text(tr("انصراف", "Cancel")) } },
+        )
+    }
+}
+
+@Composable
+fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onDone: (String) -> Unit) {
+    var name by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { OutlinedTextField(name, { name = it }, singleLine = true) },
+        confirmButton = {
+            TextButton({ onDone(name) }, enabled = name.isNotBlank()) { Text(tr("ذخیره", "Save")) }
+        },
+        dismissButton = { TextButton(onDismiss) { Text(tr("انصراف", "Cancel")) } },
+    )
+}

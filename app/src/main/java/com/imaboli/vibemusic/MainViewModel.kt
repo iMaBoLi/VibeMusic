@@ -1,0 +1,54 @@
+package com.imaboli.vibemusic
+
+import android.app.Application
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.imaboli.vibemusic.data.Library
+import com.imaboli.vibemusic.data.SavedQueue
+import com.imaboli.vibemusic.data.Song
+import com.imaboli.vibemusic.data.Store
+import com.imaboli.vibemusic.playback.PlayerConnection
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+
+class MainViewModel(app: Application) : AndroidViewModel(app) {
+    val store = Store.get(app)
+    val player = PlayerConnection(app)
+    private val _songs = MutableStateFlow<List<Song>>(emptyList())
+    val songs: StateFlow<List<Song>> = _songs
+    private val _scanning = MutableStateFlow(false)
+    val scanning: StateFlow<Boolean> = _scanning
+    private val _visible = MutableStateFlow(true)
+
+    /** False while the app is in the background, so the visualizer can stop. */
+    val visible: StateFlow<Boolean> = _visible
+    private var restored = false
+
+    fun setVisible(value: Boolean) {
+        _visible.value = value
+    }
+
+    fun scan() {
+        if (_scanning.value) return
+        viewModelScope.launch {
+            _scanning.value = true
+            _songs.value = Library.scan(getApplication<Application>())
+            _scanning.value = false
+            if (!restored && _songs.value.isNotEmpty()) {
+                restored = true
+                player.restore(_songs.value, store.savedQueue())
+            }
+        }
+    }
+
+    fun open(uri: Uri, title: String) = player.playUri(uri, title)
+
+    fun clearQueue() {
+        player.clear()
+        store.saveQueue(SavedQueue())
+    }
+
+    override fun onCleared() = player.release()
+}

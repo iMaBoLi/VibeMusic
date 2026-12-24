@@ -35,7 +35,7 @@ class PlayerConnection(context: Context) {
     private var controller: MediaController? = null
     private val _state = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = _state
-    private var pending: (() -> Unit)? = null
+    private val pending = ArrayList<(MediaController) -> Unit>()
 
     private val future: ListenableFuture<MediaController> = MediaController.Builder(
         context, SessionToken(context, ComponentName(context, PlaybackService::class.java)),
@@ -54,8 +54,8 @@ class PlayerConnection(context: Context) {
             controller = c
             c.addListener(listener)
             publish()
-            pending?.invoke()
-            pending = null
+            pending.forEach { it(c) }
+            pending.clear()
         }, ContextCompat.getMainExecutor(context))
     }
 
@@ -76,7 +76,8 @@ class PlayerConnection(context: Context) {
     }
 
     private fun whenReady(action: (MediaController) -> Unit) {
-        controller?.let(action) ?: run { pending = { controller?.let(action) } }
+        val c = controller
+        if (c != null) action(c) else pending.add(action)
     }
 
     val position: Long get() = controller?.currentPosition?.coerceAtLeast(0) ?: 0
