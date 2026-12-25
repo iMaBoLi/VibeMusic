@@ -99,3 +99,6 @@ On GitHub, add these secrets: `KEYSTORE_BASE64` (the output of `base64 -w0 vibe.
    git tag v1.0.0 && git push origin v1.0.0
    ```
    GitHub Actions builds the APK and publishes it under Releases.
+
+## Credits
+The headphone in the app icon is from [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft (MIT).
