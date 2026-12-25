@@ -4,11 +4,11 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 android {
-    namespace = "com.imaboli.vibemusic"
+    namespace = "com.vibe.music"
     compileSdk = 35
     buildToolsVersion = "36.0.0"
     defaultConfig {
-        applicationId = "com.imaboli.vibemusic"
+        applicationId = "com.vibe.music"
         minSdk = 23
         targetSdk = 35
         versionCode = 8

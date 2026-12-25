@@ -3,7 +3,7 @@
 An offline music player for Android, built with Kotlin, Jetpack Compose and Media3.
 No ads, no account and no internet permission.
 
-**Version:** 1.1.0 (versionCode 8) · **Minimum Android:** 6.0 (API 23) · **Application ID:** `com.imaboli.vibemusic`
+**Version:** 1.1.0 (versionCode 8) · **Minimum Android:** 6.0 (API 23) · **Application ID:** `com.vibe.music`
 
 ## Features
 
