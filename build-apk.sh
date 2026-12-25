@@ -24,6 +24,7 @@ fi
 TOTAL_STEPS=5
 STEP=0
 LOG=""
+VIEW=""
 
 banner() {
     printf '%s\n' "" \
@@ -49,25 +50,114 @@ step() {
 
 clock() { printf '%02d:%02d' $(($1 / 60)) $(($1 % 60)); }
 
-# run "message" command...: the output goes to the log while a spinner and a timer run.
+term_width() {
+    local size
+    size=$({ stty size </dev/tty; } 2>/dev/null) || size=""
+    size=${size##* }
+    if [[ "$size" =~ ^[0-9]+$ ]] && ((size > 20)); then echo "$size"; else echo 60; fi
+}
+
+# The status line is redrawn in place, so it must never be wider than the screen (it would wrap and pile up).
+STATUS=""
+draw_status() {
+    if ((FANCY)); then
+        local text="$STATUS" max=$((COLS - 16))
+        ((max < 1)) && max=1
+        printf '\r\033[K\033[?7l      %s%s%s %s%s%s %s\033[?7h' "$CYAN" "$1" "$RESET" "$DIM" "$2" "$RESET" "${text:0:max}"
+    fi
+}
+
+clear_status() {
+    if ((FANCY)); then printf '\r\033[K'; fi
+}
+
+# One line of a command's output: progress goes to the status line, real events stay on screen.
+show_line() {
+    local line="$1"
+    # Drop terminal color codes.
+    while [[ "$line" =~ $'\033'\[[0-9\;?]*[a-zA-Z] ]]; do line=${line//"${BASH_REMATCH[0]}"/}; done
+    if [[ -z "${line//[[:space:]]/}" ]]; then return 0; fi
+    if [[ "$VIEW" == quiet ]]; then return 0; fi
+
+    # curl and sdkmanager progress bars: keep only the percentage and what it is doing.
+    if [[ "$line" =~ ^[\#\ =O-]*([0-9]+(\.[0-9]+)?)%[[:space:]]*$ ]]; then
+        STATUS="Downloading ${BASH_REMATCH[1]}%"
+        return 0
+    fi
+    if [[ "$line" =~ ^\[[=\ ]*\][[:space:]]*(.*)$ ]]; then
+        STATUS="${BASH_REMATCH[1]}"
+        return 0
+    fi
+
+    if [[ "$VIEW" == gradle ]]; then
+        case "$line" in
+            "> "* | BUILD* | FAILURE* | "* What"* | "e: "* | "w: "* | *" actionable task"*) ;;
+            *://*) STATUS="${line##*/}"; return 0 ;;
+            *) return 0 ;;
+        esac
+    else
+        case "$line" in
+            Get:* | Hit:* | Ign:* | Reading* | "(Reading"* | Selecting* | Preparing* | Unpacking* | \
+                *"objects:"* | *"deltas:"* | *%*)
+                STATUS="$line"
+                return 0
+                ;;
+        esac
+    fi
+    clear_status
+    printf '        %s%s%s\n' "$DIM" "$line" "$RESET"
+}
+
+# Reads what the command has written to the log since the last call.
+PARTIAL=""
+follow_log() {
+    local chunk part
+    while IFS= read -r chunk <&3; do
+        chunk="$PARTIAL$chunk"
+        PARTIAL=""
+        chunk=${chunk%$'\r'}
+        while [[ "$chunk" == *$'\r'* ]]; do
+            part=${chunk%%$'\r'*}
+            chunk=${chunk#*$'\r'}
+            show_line "$part"
+        done
+        show_line "$chunk"
+    done
+    # An unfinished line: progress bars rewrite it with "\r" without ever ending it.
+    PARTIAL+="$chunk"
+    while [[ "$PARTIAL" == *$'\r'* ]]; do
+        part=${PARTIAL%%$'\r'*}
+        PARTIAL=${PARTIAL#*$'\r'}
+        show_line "$part"
+    done
+    if [[ "$PARTIAL" == *%* ]]; then show_line "$PARTIAL"; fi
+}
+
+# run "message" command...: shows what the command is doing, and saves its full output to the log.
+# VIEW=gradle shows only the build steps, VIEW=quiet shows only the timer.
 run() {
-    local message="$1" start=$SECONDS pid i=0 status=0
+    local message="$1" start=$SECONDS pid i=0 status=0 COLS
     local frames=("⠋" "⠙" "⠹" "⠸" "⠼" "⠴" "⠦" "⠧" "⠇" "⠏")
     shift
+    printf '      %s▸%s %s\n' "$PINK" "$RESET" "$message"
     printf '\n### %s\n' "$message" >>"$LOG"
+    # Skip what is already in the log.
+    exec 3<"$LOG"
+    while IFS= read -r _ <&3; do :; done
+    STATUS="" PARTIAL=""
+    COLS=$(term_width)
     "$@" >>"$LOG" 2>&1 </dev/null &
     pid=$!
-    if ((FANCY)); then
-        while kill -0 "$pid" 2>/dev/null; do
-            printf '\r      %s%s%s %s %s%s%s ' "$CYAN" "${frames[i++ % 10]}" "$RESET" "$message" \
-                "$DIM" "$(clock $((SECONDS - start)))" "$RESET"
-            sleep 0.1
-        done
-    else
-        printf '      ... %s\n' "$message"
-    fi
+    while kill -0 "$pid" 2>/dev/null; do
+        follow_log
+        draw_status "${frames[i++ % 10]}" "$(clock $((SECONDS - start)))"
+        sleep 0.2
+    done
     wait "$pid" || status=$?
-    ((FANCY)) && printf '\r\033[K'
+    follow_log
+    if [ -n "$PARTIAL" ]; then show_line "$PARTIAL"; fi
+    exec 3<&-
+    clear_status
     if ((status != 0)); then
         printf '      %s✗ %s%s\n' "$RED" "$message" "$RESET"
         die "The command failed (exit code $status)."
@@ -107,7 +197,7 @@ die() {
     printf '\n%s✗ Error:%s %s\n' "$RED$BOLD" "$RESET" "$*" >&2
     if [ -n "$LOG" ] && [ -s "$LOG" ]; then
         printf '\n%sLast lines of the log:%s\n' "$YELLOW" "$RESET" >&2
-        tail -n 25 "$LOG" >&2
+        tail -n 40 "$LOG" >&2
         printf '\n%sFull log: %s%s\n' "$DIM" "$LOG" "$RESET" >&2
     fi
     exit 1
@@ -151,10 +241,10 @@ main() {
     local sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
     if [ ! -x "$sdkmanager" ]; then
         run "Downloading the command line tools" \
-            curl -fL --retry 3 -o "$TOOLS_DIR/cmdline-tools.zip" "https://dl.google.com/android/repository/$CMDLINE_TOOLS_ZIP"
+            curl -fL -# --retry 3 -o "$TOOLS_DIR/cmdline-tools.zip" "https://dl.google.com/android/repository/$CMDLINE_TOOLS_ZIP"
         rm -rf "$ANDROID_HOME/cmdline-tools"
         mkdir -p "$ANDROID_HOME/cmdline-tools"
-        unzip -q "$TOOLS_DIR/cmdline-tools.zip" -d "$ANDROID_HOME/cmdline-tools"
+        run "Unpacking the command line tools" unzip -q "$TOOLS_DIR/cmdline-tools.zip" -d "$ANDROID_HOME/cmdline-tools"
         mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
         rm "$TOOLS_DIR/cmdline-tools.zip"
     fi
@@ -163,7 +253,7 @@ main() {
         ok "Already installed"
     else
         # "yes" ends with a broken pipe once sdkmanager is done, which is not a failure.
-        run "Accepting the SDK licenses" bash -c 'yes | "$1" --licenses' _ "$sdkmanager"
+        VIEW=quiet run "Accepting the SDK licenses" bash -c 'yes | "$1" --licenses' _ "$sdkmanager"
         run "Installing platform 35 and build tools" "$sdkmanager" "platform-tools" "$PLATFORM" "$BUILD_TOOLS"
     fi
 
@@ -171,7 +261,7 @@ main() {
     local gradle="$TOOLS_DIR/gradle-$GRADLE_VERSION/bin/gradle"
     if [ ! -x "$gradle" ]; then
         run "Downloading Gradle" \
-            curl -fL --retry 3 -o "$TOOLS_DIR/gradle.zip" "https://services.gradle.org/distributions/gradle-$GRADLE_VERSION-bin.zip"
+            curl -fL -# --retry 3 -o "$TOOLS_DIR/gradle.zip" "https://services.gradle.org/distributions/gradle-$GRADLE_VERSION-bin.zip"
         run "Unpacking Gradle" unzip -qo "$TOOLS_DIR/gradle.zip" -d "$TOOLS_DIR"
         rm "$TOOLS_DIR/gradle.zip"
     else
@@ -185,13 +275,13 @@ main() {
         project="$script_dir"
     else
         project="$HOME/VibeMusic"
-        [ -d "$project/.git" ] || run "Cloning the repository" git clone --depth 1 "$REPO_URL" "$project"
+        [ -d "$project/.git" ] || run "Cloning the repository" git clone --progress --depth 1 "$REPO_URL" "$project"
     fi
     if [ -d "$project/.git" ]; then
         local before after script_before
         before=$(git -C "$project" rev-parse --short HEAD)
         script_before=$(git -C "$project" rev-parse HEAD:build-apk.sh 2>/dev/null || true)
-        run "Checking for updates" git -C "$project" pull --ff-only
+        run "Checking for updates" git -C "$project" pull --progress --ff-only
         after=$(git -C "$project" rev-parse --short HEAD)
         if [ "$before" = "$after" ]; then
             ok "Source is up to date ($after)"
@@ -227,7 +317,7 @@ main() {
     local out="$project/app/build/outputs/apk/release"
     rm -f "$out"/*.apk
     # One task at a time and a low priority keep the server responsive.
-    run "Compiling Vibe Music" nice -n 10 "$gradle" -p "$project" assembleRelease --no-daemon \
+    VIEW=gradle run "Compiling Vibe Music" nice -n 10 "$gradle" -p "$project" assembleRelease --no-daemon --console=plain --info \
         --max-workers=1 --no-parallel --no-watch-fs "-Dorg.gradle.jvmargs=$jvm" \
         -Pkotlin.compiler.execution.strategy=in-process
 
