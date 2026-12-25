@@ -2,6 +2,8 @@
 
 package com.imaboli.vibemusic.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -99,21 +101,23 @@ fun Dashboard(model: MainViewModel, onClose: () -> Unit) {
             }
             Text(section?.title() ?: "Dashboard", style = MaterialTheme.typography.headlineSmall)
         }
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            when (section) {
-                null -> Overview(model) { section = it }
-                Section.LOOK -> Look(model, settings)
-                Section.PLAYER -> PlayerSettings(model, settings)
-                Section.PLAYBACK -> Playback(model, settings)
-                Section.EQUALIZER -> EqualizerSettings(model, settings)
-                Section.LIBRARY -> LibrarySettings(model, settings)
-                Section.BACKUP -> Backup(model)
-                Section.ABOUT -> About()
+        AnimatedContent(section, transitionSpec = { pageTransition(targetState != null) }, label = "section") { shown ->
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                when (shown) {
+                    null -> Overview(model) { section = it }
+                    Section.LOOK -> Look(model, settings)
+                    Section.PLAYER -> PlayerSettings(model, settings)
+                    Section.PLAYBACK -> Playback(model, settings)
+                    Section.EQUALIZER -> EqualizerSettings(model, settings)
+                    Section.LIBRARY -> LibrarySettings(model, settings)
+                    Section.BACKUP -> Backup(model)
+                    Section.ABOUT -> About()
+                }
+                Box(Modifier.size(16.dp))
             }
-            Box(Modifier.size(16.dp))
         }
     }
 }
@@ -132,7 +136,7 @@ private fun Overview(model: MainViewModel, onOpen: (Section) -> Unit) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             row.forEach { s ->
                 Column(
-                    Modifier.weight(1f).vibeSurface().clickable { onOpen(s) }.padding(20.dp),
+                    Modifier.weight(1f).appear(s.ordinal * 50).vibeSurface().clickable { onOpen(s) }.padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Icon(s.icon(), null, Modifier.size(34.dp), tint = MaterialTheme.colorScheme.primary)
@@ -154,7 +158,7 @@ private fun Stat(value: String, label: String, modifier: Modifier) {
 
 @Composable
 private fun Card(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().vibeSurface().padding(16.dp)) {
+    Column(Modifier.fillMaxWidth().appear().vibeSurface().animateContentSize().padding(16.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium)
         content()
     }

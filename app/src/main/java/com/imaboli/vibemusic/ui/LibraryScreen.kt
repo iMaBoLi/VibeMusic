@@ -2,6 +2,9 @@
 
 package com.imaboli.vibemusic.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -169,32 +172,45 @@ fun LibraryScreen(
             IconButton(onDashboard) { Icon(Icons.Rounded.Dashboard, "Dashboard") }
         }
 
-        when {
-            !hasAccess -> Empty("Audio access is needed to show your music.") {
-                Button(onRequestAccess) { Text("Allow access") }
+        val browsing = hasAccess && !(scanning && all.isEmpty())
+        val searchingNow = searching && query.isNotBlank()
+        val tabs = listOf("Songs", "Favorites", "Playlists", "Albums", "Artists", "Folders")
+        AnimatedVisibility(browsing && !searchingNow && group == null) {
+            ScrollableTabRow(selectedTabIndex = tab, containerColor = Color.Transparent, edgePadding = 8.dp) {
+                tabs.forEachIndexed { i, name -> Tab(tab == i, { tab = i }, text = { Text(name) }) }
             }
-            scanning && all.isEmpty() -> Empty("Reading your library…") {
-                CircularProgressIndicator()
-            }
-            searching && query.isNotBlank() -> SongList(model, songs.search(query), onMenu)
-            group != null -> SongList(
-                model,
-                group.songs(songs, user),
-                onMenu,
-                playlistId = (group as? Group.UserPlaylist)?.id,
-                header = {
-                    if (group is Group.UserPlaylist) PlaylistActions(model, group.id) { onGroup(null) }
+        }
+        val destination: Any = when {
+            !hasAccess -> "access"
+            !browsing -> "loading"
+            searchingNow -> "search"
+            else -> group ?: tab
+        }
+        Box(Modifier.weight(1f)) {
+            AnimatedContent(
+                destination,
+                transitionSpec = {
+                    val from = initialState
+                    val to = targetState
+                    pageTransition(if (from is Int && to is Int) to > from else to !is Int)
                 },
-            )
-            else -> {
-                val tabs = listOf(
-                    "Songs", "Favorites", "Playlists",
-                    "Albums", "Artists", "Folders",
-                )
-                ScrollableTabRow(selectedTabIndex = tab, containerColor = Color.Transparent, edgePadding = 8.dp) {
-                    tabs.forEachIndexed { i, name -> Tab(tab == i, { tab = i }, text = { Text(name) }) }
-                }
-                when (tab) {
+                label = "library",
+            ) { shown ->
+                when (shown) {
+                    "access" -> Empty("Audio access is needed to show your music.") {
+                        Button(onRequestAccess) { Text("Allow access") }
+                    }
+                    "loading" -> Empty("Reading your library…") { CircularProgressIndicator() }
+                    "search" -> SongList(model, songs.search(query), onMenu)
+                    is Group -> SongList(
+                        model,
+                        shown.songs(songs, user),
+                        onMenu,
+                        playlistId = (shown as? Group.UserPlaylist)?.id,
+                        header = {
+                            if (shown is Group.UserPlaylist) PlaylistActions(model, shown.id) { onGroup(null) }
+                        },
+                    )
                     0 -> SongList(model, songs, onMenu)
                     1 -> SongList(model, songs.filter { it.id in user.favorites }, onMenu)
                     2 -> Playlists(model, user, onGroup)
@@ -202,6 +218,12 @@ fun LibraryScreen(
                     4 -> GroupList(songs.groupBy { it.artist }, Icons.Rounded.Person, { unknownArtist(it) }) { onGroup(Group.Artist(it)) }
                     else -> GroupList(songs.groupBy { it.folder }, Icons.Rounded.Folder, { it }) { onGroup(Group.Folder(it)) }
                 }
+            }
+            if (browsing && !searching && group == null) {
+                FloatingDashboard(
+                    model, songs, onGroup, onFavorites = { tab = 1 }, onDashboard = onDashboard,
+                    modifier = Modifier.align(Alignment.BottomCenter).appear(200),
+                )
             }
         }
     }
@@ -211,7 +233,7 @@ fun LibraryScreen(
 private fun SortButton(model: MainViewModel) {
     val settings by model.store.settings.collectAsState()
     var open by remember { mutableStateOf(false) }
-    androidx.compose.foundation.layout.Box {
+    Box {
         IconButton({ open = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, "Sort") }
         DropdownMenu(open, { open = false }) {
             SortBy.entries.forEach { by ->
@@ -273,7 +295,7 @@ private fun SongList(
             Empty("Nothing here yet.")
             return@Column
         }
-        LazyColumn(contentPadding = PaddingValues(bottom = 12.dp)) {
+        LazyColumn(contentPadding = PaddingValues(bottom = 88.dp)) {
             item {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Button({ model.player.play(songs, 0) }) {
@@ -293,6 +315,7 @@ private fun SongList(
                 SongRow(
                     song = song,
                     current = state.current?.id == song.id,
+                    playing = state.playing,
                     onClick = { model.player.play(songs, index) },
                     onMenu = { onMenu(SongMenu(song, playlistId)) },
                 )
@@ -302,22 +325,24 @@ private fun SongList(
 }
 
 @Composable
-private fun SongRow(song: Song, current: Boolean, onClick: () -> Unit, onMenu: () -> Unit) {
+private fun SongRow(song: Song, current: Boolean, playing: Boolean, onClick: () -> Unit, onMenu: () -> Unit) {
     val vibe = LocalVibe.current
     val pad = if (vibe.compact) 4.dp else 8.dp
     Row(
         Modifier.fillMaxWidth()
+            .appear()
             .padding(horizontal = 12.dp, vertical = pad / 2)
             .vibeSurface(vibe.radius.coerceAtMost(28))
+            .then(if (current) Modifier.nowPlaying(playing, vibe.radius.coerceAtMost(28)) else Modifier)
             .combinedClickable(onClick = onClick, onLongClick = onMenu)
             .padding(start = 8.dp, top = pad, bottom = pad),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(
-            song.uri,
-            Modifier.size(if (vibe.compact) 40.dp else 54.dp).clip(RoundedCornerShape((vibe.radius / 2).dp)),
-            size = 128,
-        )
+        val cover = Modifier.size(if (vibe.compact) 40.dp else 54.dp).clip(RoundedCornerShape((vibe.radius / 2).dp))
+        Box(cover) {
+            Artwork(song.uri, Modifier.fillMaxSize(), size = 128)
+            if (current) PlayingBars(playing, Modifier.fillMaxSize())
+        }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(
                 song.title,
@@ -342,6 +367,7 @@ private fun SongRow(song: Song, current: Boolean, onClick: () -> Unit, onMenu: (
 private fun EntryRow(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth()
+            .appear()
             .padding(horizontal = 12.dp, vertical = 4.dp)
             .vibeSurface()
             .clickable(onClick = onClick)
@@ -365,7 +391,7 @@ private fun GroupList(
 ) {
     val keys = remember(groups) { groups.keys.sortedWith(String.CASE_INSENSITIVE_ORDER) }
     if (keys.isEmpty()) return Empty("Nothing here yet.")
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = 88.dp)) {
         items(keys) { key ->
             EntryRow(icon, label(key), "${groups[key]?.size ?: 0} songs") { onOpen(key) }
         }
@@ -375,7 +401,7 @@ private fun GroupList(
 @Composable
 private fun Playlists(model: MainViewModel, user: UserData, onGroup: (Group) -> Unit) {
     var creating by remember { mutableStateOf(false) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = 88.dp)) {
         item {
             val smart = "Smart list"
             EntryRow(Icons.Rounded.NewReleases, "Recently added", smart) { onGroup(Group.RecentlyAdded) }
@@ -442,7 +468,7 @@ fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onDone: (S
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { OutlinedTextField(name, { name = it }, singleLine = true) },
+        text = { OutlinedTextField(name, { name = it }, Modifier.appear(), singleLine = true) },
         confirmButton = {
             TextButton({ onDone(name) }, enabled = name.isNotBlank()) { Text("Save") }
         },

@@ -2,6 +2,19 @@
 
 package com.imaboli.vibemusic.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import android.content.Context
 import android.content.Intent
 import android.view.WindowManager
@@ -65,24 +78,41 @@ fun VibeApp(model: MainViewModel, onRequestAccess: () -> Unit) {
 
         VibeBackground {
             Box(Modifier.fillMaxSize()) {
-                if (showPlayer) {
-                    PlayerScreen(model, onClose = { playerOpen = false }, onSheet = { sheet = it })
-                } else {
-                    Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
-                        Box(Modifier.weight(1f)) {
-                            when {
-                                dashboard -> Dashboard(model, onClose = { dashboard = false })
-                                else -> LibraryScreen(
-                                    model = model,
-                                    group = group,
-                                    onGroup = { group = it },
-                                    onDashboard = { dashboard = true },
-                                    onMenu = { menu = it },
-                                    onRequestAccess = onRequestAccess,
-                                )
-                            }
+                AnimatedContent(
+                    showPlayer,
+                    transitionSpec = {
+                        if (targetState) {
+                            (slideInVertically(spring(stiffness = Spring.StiffnessMediumLow)) { it } + fadeIn()) togetherWith
+                                (scaleOut(targetScale = 0.9f) + fadeOut())
+                        } else {
+                            (scaleIn(initialScale = 0.9f) + fadeIn()) togetherWith (slideOutVertically { it } + fadeOut())
                         }
-                        if (player.current != null) MiniPlayer(model, onOpen = { playerOpen = true })
+                    },
+                    label = "screen",
+                ) { open ->
+                    if (open) {
+                        PlayerScreen(model, onClose = { playerOpen = false }, onSheet = { sheet = it })
+                    } else {
+                        Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+                            Box(Modifier.weight(1f)) {
+                                AnimatedContent(dashboard, transitionSpec = { pageTransition(targetState) }, label = "page") { inDashboard ->
+                                    if (inDashboard) Dashboard(model, onClose = { dashboard = false })
+                                    else LibraryScreen(
+                                        model = model,
+                                        group = group,
+                                        onGroup = { group = it },
+                                        onDashboard = { dashboard = true },
+                                        onMenu = { menu = it },
+                                        onRequestAccess = onRequestAccess,
+                                    )
+                                }
+                            }
+                            AnimatedVisibility(
+                                player.current != null,
+                                enter = slideInVertically { it } + expandVertically() + fadeIn(),
+                                exit = slideOutVertically { it } + shrinkVertically() + fadeOut(),
+                            ) { MiniPlayer(model, onOpen = { playerOpen = true }) }
+                        }
                     }
                 }
             }

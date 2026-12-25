@@ -2,6 +2,7 @@
 
 package com.imaboli.vibemusic.ui
 
+import androidx.compose.animation.animateContentSize
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -70,7 +71,7 @@ sealed interface Sheet {
 @Composable
 private fun Action(icon: ImageVector, label: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 24.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().appear().clickable(onClick = onClick).padding(horizontal = 24.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null)
@@ -112,7 +113,7 @@ fun SongMenuSheet(model: MainViewModel, menu: SongMenu, onDismiss: () -> Unit, o
 @Composable
 fun SheetHost(model: MainViewModel, sheet: Sheet, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
+        Column(Modifier.fillMaxWidth().animateContentSize().appear(80).padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
             when (sheet) {
                 Sheet.Queue -> QueueContent(model)
                 Sheet.Sleep -> SleepContent()
