@@ -23,7 +23,12 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -94,7 +99,12 @@ fun VibeApp(model: MainViewModel, onRequestAccess: () -> Unit) {
                         PlayerScreen(model, onClose = { playerOpen = false }, onSheet = { sheet = it })
                     } else {
                         // The playing song floats over the page, so lists scroll underneath it.
-                        Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+                        Box(
+                            Modifier.fillMaxSize()
+                                // No bottom padding: pages run under the navigation bar and the floating player.
+                                .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                                .imePadding(),
+                        ) {
                             AnimatedContent(dashboard, transitionSpec = { pageTransition(targetState) }, label = "page") { inDashboard ->
                                 if (inDashboard) Dashboard(model, onClose = { dashboard = false })
                                 else LibraryScreen(
@@ -109,7 +119,7 @@ fun VibeApp(model: MainViewModel, onRequestAccess: () -> Unit) {
                             }
                             androidx.compose.animation.AnimatedVisibility(
                                 player.current != null,
-                                Modifier.align(Alignment.BottomCenter),
+                                Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
                                 enter = slideInVertically { it } + fadeIn(),
                                 exit = slideOutVertically { it } + fadeOut(),
                             ) { MiniPlayer(model, onOpen = { playerOpen = true }) }

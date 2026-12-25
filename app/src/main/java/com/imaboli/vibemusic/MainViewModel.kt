@@ -48,7 +48,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _scanning.value = false
             if (!restored && _songs.value.isNotEmpty()) {
                 restored = true
-                player.restore(_songs.value, store.savedQueue())
+                if (store.settings.value.rememberQueue) player.restore(_songs.value, store.savedQueue())
             }
         }
     }

@@ -59,8 +59,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.ScrollableTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -138,7 +136,7 @@ fun LibraryScreen(
     val scanning by model.scanning.collectAsState()
     val settings by model.store.settings.collectAsState()
     val user by model.store.user.collectAsState()
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(settings.startTab) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     val songs = remember(all, settings.hiddenFolders, settings.minDurationSec, settings.sortBy, settings.sortDescending) {
@@ -187,12 +185,8 @@ fun LibraryScreen(
 
         val browsing = hasAccess && !(scanning && all.isEmpty())
         val searchingNow = searching && query.isNotBlank()
-        val tabs = tabEmojis(settings.playerStyle)
-            .zip(listOf("Songs", "Favorites", "Playlists", "Albums", "Artists", "Folders")) { emoji, name -> "$emoji $name" }
         AnimatedVisibility(browsing && !searchingNow && group == null) {
-            ScrollableTabRow(selectedTabIndex = tab, containerColor = Color.Transparent, edgePadding = 8.dp) {
-                tabs.forEachIndexed { i, name -> Tab(tab == i, { tab = i }, text = { Text(name) }) }
-            }
+            TabBar(settings, tab) { tab = it }
         }
         val destination: Any = when {
             !hasAccess -> "access"
@@ -297,7 +291,8 @@ private fun SongList(
     header: @Composable () -> Unit = {},
 ) {
     val state by model.player.state.collectAsState()
-    val floating = if (state.current != null) FloatingPlayerSpace else 0.dp
+    val settings by model.store.settings.collectAsState()
+    val floating = bottomSpace(state.current != null)
     Column(Modifier.fillMaxSize()) {
         header()
         if (songs.isEmpty()) {
@@ -305,7 +300,7 @@ private fun SongList(
             return@Column
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = floating + 88.dp)) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = floating + if (settings.playButtons) 152.dp else 12.dp)) {
                 item {
                     Text(
                         "🎶 ${songs.size} songs",
@@ -321,16 +316,19 @@ private fun SongList(
                         playing = state.playing,
                         onClick = { model.player.play(songs, index) },
                         onMenu = { onMenu(SongMenu(song, playlistId)) },
+                        artwork = settings.listArtwork,
                     )
                 }
             }
             val bottom by animateDpAsState(floating + 12.dp, label = "fab")
-            Row(
-                Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottom),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                FloatingAction(Icons.Rounded.Shuffle, "Shuffle", primary = false) { model.player.play(songs, 0, shuffle = true) }
-                FloatingAction(Icons.Rounded.PlayArrow, "Play all", primary = true) { model.player.play(songs, 0) }
+            if (settings.playButtons) {
+                Column(
+                    Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottom),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    FloatingAction(Icons.Rounded.Shuffle, "Shuffle", primary = false) { model.player.play(songs, 0, shuffle = true) }
+                    FloatingAction(Icons.Rounded.PlayArrow, "Play all", primary = true) { model.player.play(songs, 0) }
+                }
             }
         }
     }
@@ -350,7 +348,14 @@ private fun FloatingAction(icon: ImageVector, label: String, primary: Boolean, o
 }
 
 @Composable
-private fun SongRow(song: Song, current: Boolean, playing: Boolean, onClick: () -> Unit, onMenu: () -> Unit) {
+private fun SongRow(
+    song: Song,
+    current: Boolean,
+    playing: Boolean,
+    onClick: () -> Unit,
+    onMenu: () -> Unit,
+    artwork: Boolean,
+) {
     val vibe = LocalVibe.current
     val pad = if (vibe.compact) 4.dp else 8.dp
     Row(
@@ -364,9 +369,11 @@ private fun SongRow(song: Song, current: Boolean, playing: Boolean, onClick: () 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val cover = Modifier.size(if (vibe.compact) 40.dp else 54.dp).clip(RoundedCornerShape((vibe.radius / 2).dp))
-        Box(cover) {
-            Artwork(song.uri, Modifier.fillMaxSize(), size = 128)
-            if (current) PlayingBars(playing, Modifier.fillMaxSize())
+        if (artwork || current) {
+            Box(cover) {
+                if (artwork) Artwork(song.uri, Modifier.fillMaxSize(), size = 128)
+                if (current) PlayingBars(playing, Modifier.fillMaxSize())
+            }
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(
@@ -416,7 +423,7 @@ private fun GroupList(
 ) {
     val keys = remember(groups) { groups.keys.sortedWith(String.CASE_INSENSITIVE_ORDER) }
     if (keys.isEmpty()) return Empty("Nothing here yet.")
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = FloatingPlayerSpace)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = bottomSpace(true))) {
         items(keys) { key ->
             EntryRow(icon, label(key), "${groups[key]?.size ?: 0} songs") { onOpen(key) }
         }
@@ -426,7 +433,7 @@ private fun GroupList(
 @Composable
 private fun Playlists(model: MainViewModel, user: UserData, onGroup: (Group) -> Unit) {
     var creating by remember { mutableStateOf(false) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = FloatingPlayerSpace)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = bottomSpace(true))) {
         item {
             val smart = "Smart list"
             EntryRow(Icons.Rounded.NewReleases, "Recently added", smart) { onGroup(Group.RecentlyAdded) }

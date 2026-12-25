@@ -23,6 +23,12 @@ object Codec {
         .put("virtualizer", s.virtualizer).put("loudness", s.loudness)
         .put("minDurationSec", s.minDurationSec).put("hiddenFolders", JSONArray(s.hiddenFolders.toList()))
         .put("sortBy", s.sortBy.name).put("sortDescending", s.sortDescending)
+        .put("titleEmoji", s.titleEmoji).put("playerOpacity", s.playerOpacity.toDouble())
+        .put("playerMotion", s.playerMotion).put("miniProgress", s.miniProgress).put("playButtons", s.playButtons)
+        .put("tabEmojis", s.tabEmojis).put("tabNames", s.tabNames).put("startTab", s.startTab)
+        .put("listArtwork", s.listArtwork).put("swipeGestures", s.swipeGestures)
+        .put("doubleTapSeconds", s.doubleTapSeconds).put("rememberQueue", s.rememberQueue)
+        .put("saveSearches", s.saveSearches)
 
     fun decodeSettings(o: JSONObject, d: Settings = Settings()): Settings = Settings(
         themeMode = o.enum("themeMode", d.themeMode),
@@ -50,6 +56,19 @@ object Codec {
         hiddenFolders = o.optJSONArray("hiddenFolders")?.strings()?.toSet() ?: d.hiddenFolders,
         sortBy = o.enum("sortBy", d.sortBy),
         sortDescending = o.optBoolean("sortDescending", d.sortDescending),
+        titleEmoji = o.optString("titleEmoji", d.titleEmoji),
+        playerOpacity = o.optDouble("playerOpacity", d.playerOpacity.toDouble()).toFloat().coerceIn(0.3f, 1f),
+        playerMotion = o.optBoolean("playerMotion", d.playerMotion),
+        miniProgress = o.optBoolean("miniProgress", d.miniProgress),
+        playButtons = o.optBoolean("playButtons", d.playButtons),
+        tabEmojis = o.optBoolean("tabEmojis", d.tabEmojis),
+        tabNames = o.optBoolean("tabNames", d.tabNames),
+        startTab = o.optInt("startTab", d.startTab).coerceIn(0, 5),
+        listArtwork = o.optBoolean("listArtwork", d.listArtwork),
+        swipeGestures = o.optBoolean("swipeGestures", d.swipeGestures),
+        doubleTapSeconds = o.optInt("doubleTapSeconds", d.doubleTapSeconds).coerceIn(5, 30),
+        rememberQueue = o.optBoolean("rememberQueue", d.rememberQueue),
+        saveSearches = o.optBoolean("saveSearches", d.saveSearches),
     )
 
     fun encode(u: UserData): JSONObject = JSONObject()
@@ -62,6 +81,7 @@ object Codec {
         .put("playCounts", JSONObject(u.playCounts as Map<*, *>))
         .put("recent", JSONArray(u.recent))
         .put("listenedMs", u.listenedMs)
+        .put("searches", JSONArray(u.searches))
 
     fun decodeUser(o: JSONObject): UserData {
         val lists = o.optJSONArray("playlists")
@@ -75,6 +95,7 @@ object Codec {
             playCounts = counts?.keys()?.asSequence()?.associateWith { counts.getInt(it) } ?: emptyMap(),
             recent = o.optJSONArray("recent").strings(),
             listenedMs = o.optLong("listenedMs"),
+            searches = o.optJSONArray("searches").strings(),
         )
     }
 }

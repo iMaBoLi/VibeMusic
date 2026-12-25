@@ -54,6 +54,21 @@ data class Settings(
     val hiddenFolders: Set<String> = emptySet(),
     val sortBy: SortBy = SortBy.TITLE,
     val sortDescending: Boolean = false,
+    /** Emoji beside the app name; blank follows the theme. */
+    val titleEmoji: String = "",
+    /** How solid the floating player is; lower shows more of the list underneath. */
+    val playerOpacity: Float = 0.65f,
+    val playerMotion: Boolean = true,
+    val miniProgress: Boolean = true,
+    val playButtons: Boolean = true,
+    val tabEmojis: Boolean = true,
+    val tabNames: Boolean = true,
+    val startTab: Int = 0,
+    val listArtwork: Boolean = true,
+    val swipeGestures: Boolean = true,
+    val doubleTapSeconds: Int = 10,
+    val rememberQueue: Boolean = true,
+    val saveSearches: Boolean = true,
 )
 
 data class Playlist(val id: Long, val name: String, val songIds: List<String>)
@@ -64,6 +79,7 @@ data class UserData(
     val playCounts: Map<String, Int> = emptyMap(),
     val recent: List<String> = emptyList(),
     val listenedMs: Long = 0,
+    val searches: List<String> = emptyList(),
 )
 
 data class SavedQueue(val ids: List<String> = emptyList(), val index: Int = 0, val position: Long = 0)

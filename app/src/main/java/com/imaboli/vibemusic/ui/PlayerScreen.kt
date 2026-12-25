@@ -35,6 +35,10 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -107,16 +111,22 @@ private fun rememberPosition(model: MainViewModel, trackId: String?): State<Long
 /** Room lists leave at the bottom so the floating player never hides the last row. */
 val FloatingPlayerSpace = 104.dp
 
+/** Room a list leaves at its end for the navigation bar and, while a song is loaded, the floating player. */
+@Composable
+fun bottomSpace(playing: Boolean): Dp =
+    WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (playing) FloatingPlayerSpace else 0.dp
+
 @Composable
 fun MiniPlayer(model: MainViewModel, onOpen: () -> Unit) {
     val state by model.player.state.collectAsState()
+    val settings by model.store.settings.collectAsState()
     val track = state.current ?: return
     val position by rememberPosition(model, track.id)
     val c = MaterialTheme.colorScheme
     val vibe = LocalVibe.current
     val shape = themeShape(vibe.theme, 28)
     // While a song plays the whole bar floats, its cover spins and a light runs around its edge.
-    val motion = if (state.playing) {
+    val motion = if (state.playing && settings.playerMotion) {
         val transition = rememberInfiniteTransition(label = "mini")
         val bob by transition.animateFloat(-1f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "bob")
         val sweep by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "sweep")
@@ -131,10 +141,9 @@ fun MiniPlayer(model: MainViewModel, onOpen: () -> Unit) {
                 scaleX = 1f + bob * 0.008f
                 scaleY = scaleX
             }
-            .shadow(14.dp, shape, spotColor = c.primary)
             .clip(shape)
-            // Opaque on purpose: the list scrolls behind it.
-            .background(c.primaryContainer.copy(alpha = 0.6f).compositeOver(c.surfaceContainerHigh))
+            // See-through, so the songs scrolling behind it stay in view. A shadow would show through it.
+            .background(c.primaryContainer.copy(alpha = 0.6f).compositeOver(c.surfaceContainerHigh).copy(alpha = settings.playerOpacity))
             .drawWithContent {
                 drawContent()
                 val x = sweep * size.width * 2
@@ -166,10 +175,12 @@ fun MiniPlayer(model: MainViewModel, onOpen: () -> Unit) {
                 IconButton({ model.player.next() }) { Icon(Icons.Rounded.SkipNext, "Next") }
             }
         }
-        LinearProgressIndicator(
-            progress = { if (state.duration > 0) position.toFloat() / state.duration else 0f },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(2.dp),
-        )
+        if (settings.miniProgress) {
+            LinearProgressIndicator(
+                progress = { if (state.duration > 0) position.toFloat() / state.duration else 0f },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(2.dp),
+            )
+        }
     }
 }
 
@@ -293,7 +304,7 @@ private fun PlayerBody(
                     contentKey = { it.first },
                     label = "cover",
                 ) { (_, uri) ->
-                    val cover = Modifier.size(side).trackGestures(model)
+                    val cover = Modifier.size(side).trackGestures(model, settings.swipeGestures, settings.doubleTapSeconds)
                     val spinning = state.playing && visible
                     when (style) {
                         PlayerStyle.GLASS -> {
@@ -395,8 +406,9 @@ private fun PlayerBody(
 }
 
 /** Swipe for previous and next; double tap either half to jump ten seconds. */
-private fun Modifier.trackGestures(model: MainViewModel): Modifier = this
-    .pointerInput(model) {
+private fun Modifier.trackGestures(model: MainViewModel, swipe: Boolean, seconds: Int): Modifier = this
+    .pointerInput(model, swipe) {
+        if (!swipe) return@pointerInput
         var total = 0f
         detectHorizontalDragGestures(
             onDragStart = { total = 0f },
@@ -405,8 +417,8 @@ private fun Modifier.trackGestures(model: MainViewModel): Modifier = this
             },
         ) { _, amount -> total += amount }
     }
-    .pointerInput(model) {
-        detectTapGestures(onDoubleTap = { model.player.seekBy(if (it.x > size.width / 2) 10_000 else -10_000) })
+    .pointerInput(model, seconds) {
+        detectTapGestures(onDoubleTap = { model.player.seekBy(if (it.x > size.width / 2) seconds * 1000L else -seconds * 1000L) })
     }
 
 /** Degrees that keep advancing while something plays. Read it only while drawing. */

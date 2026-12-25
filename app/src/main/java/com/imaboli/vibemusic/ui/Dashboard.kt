@@ -116,7 +116,7 @@ fun Dashboard(model: MainViewModel, onClose: () -> Unit) {
                     Section.BACKUP -> Backup(model)
                     Section.ABOUT -> About()
                 }
-                Box(Modifier.size(FloatingPlayerSpace))
+                Box(Modifier.size(bottomSpace(true)))
             }
         }
     }
