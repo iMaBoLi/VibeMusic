@@ -18,6 +18,8 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.imaboli.vibemusic.MainActivity
 import com.imaboli.vibemusic.data.SavedQueue
 import com.imaboli.vibemusic.data.Store
+import com.imaboli.vibemusic.widget.NowPlaying
+import com.imaboli.vibemusic.widget.Widgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -25,6 +27,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -72,6 +77,7 @@ class PlaybackService : MediaSessionService() {
             .build()
 
         player.addListener(object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) = updateWidgets(player)
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && SleepTimer.state.value.afterTrack) {
                     player.pause()
@@ -96,6 +102,15 @@ class PlaybackService : MediaSessionService() {
                 AudioEffects.apply(s)
             }
         }
+        // A new theme or favorite redraws the home-screen widgets.
+        scope.launch {
+            combine(
+                store.settings.map { Triple(it.playerStyle, it.palette, it.themeMode) },
+                store.user.map { it.favorites },
+            ) { look, favorites -> look to favorites }
+                .distinctUntilChanged()
+                .collect { Widgets.refresh(this@PlaybackService) }
+        }
         scope.launch {
             SleepTimer.state.collectLatest { sleep ->
                 if (sleep.endsAt == null) return@collectLatest
@@ -114,6 +129,22 @@ class PlaybackService : MediaSessionService() {
                 }
             }
         }
+    }
+
+    private fun updateWidgets(player: Player) {
+        val item = player.currentMediaItem ?: return Widgets.stopped(this)
+        Widgets.save(
+            this,
+            NowPlaying(
+                item.mediaId,
+                item.mediaMetadata.title?.toString().orEmpty(),
+                item.mediaMetadata.artist?.toString().orEmpty(),
+                item.requestMetadata.mediaUri ?: item.localConfiguration?.uri,
+                player.isPlaying,
+                player.shuffleModeEnabled,
+                player.repeatMode != Player.REPEAT_MODE_OFF,
+            ),
+        )
     }
 
     private var countedId: String? = null
@@ -157,6 +188,7 @@ class PlaybackService : MediaSessionService() {
             it.release()
         }
         session = null
+        Widgets.stopped(this)
         scope.cancel()
         SleepTimer.cancel()
         AudioMeter.stop()

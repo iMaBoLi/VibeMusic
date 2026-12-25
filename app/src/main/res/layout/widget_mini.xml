@@ -1,0 +1,9 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent">
+<ImageView android:id="@+id/widget_bg" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:scaleType="fitXY" android:importantForAccessibility="no" />
+<ImageView android:id="@+id/widget_art" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:scaleType="fitCenter" android:importantForAccessibility="no" android:padding="6dp"/>
+<ImageView android:id="@+id/widget_play" android:layout_width="36dp" android:layout_height="36dp" android:layout_gravity="center"
+    android:padding="6dp" android:background="#88000000" android:src="@drawable/ic_widget_play" android:contentDescription="Play or pause"/>
+</FrameLayout>

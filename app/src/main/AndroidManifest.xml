@@ -40,5 +40,35 @@
                 <action android:name="androidx.media3.session.MediaSessionService"/>
             </intent-filter>
         </service>
+        <receiver android:name=".widget.MiniWidget" android:label="@string/widget_mini" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_mini_info"/>
+        </receiver>
+        <receiver android:name=".widget.CoverWidget" android:label="@string/widget_cover" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_cover_info"/>
+        </receiver>
+        <receiver android:name=".widget.BarWidget" android:label="@string/widget_bar" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_bar_info"/>
+        </receiver>
+        <receiver android:name=".widget.MediumWidget" android:label="@string/widget_medium" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_medium_info"/>
+        </receiver>
+        <receiver android:name=".widget.LargeWidget" android:label="@string/widget_large" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_large_info"/>
+        </receiver>
     </application>
 </manifest>

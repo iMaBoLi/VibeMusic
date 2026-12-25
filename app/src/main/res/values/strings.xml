@@ -1,0 +1,7 @@
+<resources>
+    <string name="widget_mini">Vibe Music: mini button</string>
+    <string name="widget_cover">Vibe Music: cover</string>
+    <string name="widget_bar">Vibe Music: slim bar</string>
+    <string name="widget_medium">Vibe Music: player</string>
+    <string name="widget_large">Vibe Music: big player</string>
+</resources>
