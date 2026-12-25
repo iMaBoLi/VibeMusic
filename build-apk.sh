@@ -77,6 +77,31 @@ run() {
 
 ok() { printf '      %s✓%s %s\n' "$GREEN" "$RESET" "$*"; }
 
+# Containers (Railway, Docker) report the host's memory and CPUs, so read the real limits from cgroups.
+memory_mb() {
+    local mb limit file
+    mb=$(awk '/MemTotal/ { print int($2 / 1024) }' /proc/meminfo)
+    for file in /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory/memory.limit_in_bytes; do
+        [ -r "$file" ] || continue
+        limit=$(cat "$file")
+        # "max" or a huge number means there is no limit.
+        if [[ "$limit" =~ ^[0-9]+$ ]] && ((${#limit} < 16)) && ((limit / 1048576 < mb)); then
+            mb=$((limit / 1048576))
+        fi
+    done
+    echo "$mb"
+}
+
+cpu_count() {
+    local cpus quota period
+    cpus=$(nproc)
+    if read -r quota period 2>/dev/null </sys/fs/cgroup/cpu.max && [ "$quota" != "max" ]; then
+        ((quota / period < cpus)) && cpus=$((quota / period))
+    fi
+    ((cpus < 1)) && cpus=1
+    echo "$cpus"
+}
+
 die() {
     trap - ERR
     printf '\n%s✗ Error:%s %s\n' "$RED$BOLD" "$RESET" "$*" >&2
@@ -101,8 +126,8 @@ main() {
     : >"$LOG"
     local started=$SECONDS
     printf '\n  %s%s · %s CPU · %s RAM · %s free%s\n' "$DIM" \
-        "$(. /etc/os-release && echo "$PRETTY_NAME")" "$(nproc)" \
-        "$(awk '/MemTotal/ { printf "%.1f GB", $2 / 1048576 }' /proc/meminfo)" \
+        "$(. /etc/os-release && echo "$PRETTY_NAME")" "$(cpu_count)" \
+        "$(awk -v m="$(memory_mb)" 'BEGIN { printf "%.1f GB", m / 1024 }')" \
         "$(df -h --output=avail "$TOOLS_DIR" | tail -n 1 | tr -d ' ')" "$RESET"
 
     step "System packages and Java 17"
@@ -182,13 +207,28 @@ main() {
     ok "Project folder: $project"
 
     step "Building the APK (the first build takes a few minutes)"
-    # Give Gradle about half of the memory, between 1 and 3 GB, so small servers do not run out.
-    local heap
-    heap=$(awk '/MemTotal/ { m = int($2 / 2048); if (m < 1024) m = 1024; if (m > 3072) m = 3072; print m }' /proc/meminfo)
+    # A build that outgrows the server takes the whole server down, so size it to the real limits.
+    local ram cpus heap
+    ram=$(memory_mb)
+    cpus=$(cpu_count)
+    ((cpus > 2)) && cpus=2
+    # The rest is for Java's own overhead, aapt2 and the system.
+    heap=$((ram - 900))
+    ((heap < 640)) && heap=640
+    ((heap > 2048)) && heap=2048
+    ok "Using ${heap} MB of memory and ${cpus} CPU (server limit: ${ram} MB)"
+    if ((ram < 1900)); then
+        printf '      %s! Less than 2 GB of RAM: the build may fail. Raise the memory limit of the service.%s\n' "$YELLOW" "$RESET"
+    fi
+    # One small Java process for Gradle itself; the build runs in a second one.
+    export GRADLE_OPTS="-Xmx64m -XX:+UseSerialGC"
+    local jvm="-Xmx${heap}m -XX:MaxMetaspaceSize=512m -XX:ReservedCodeCacheSize=192m"
+    jvm+=" -XX:+UseSerialGC -XX:ActiveProcessorCount=$cpus -Dfile.encoding=UTF-8"
     local out="$project/app/build/outputs/apk/release"
     rm -f "$out"/*.apk
-    run "Compiling Vibe Music" "$gradle" -p "$project" assembleRelease --no-daemon --max-workers=2 \
-        "-Dorg.gradle.jvmargs=-Xmx${heap}m -Dfile.encoding=UTF-8" \
+    # One task at a time and a low priority keep the server responsive.
+    run "Compiling Vibe Music" nice -n 10 "$gradle" -p "$project" assembleRelease --no-daemon \
+        --max-workers=1 --no-parallel --no-watch-fs "-Dorg.gradle.jvmargs=$jvm" \
         -Pkotlin.compiler.execution.strategy=in-process
 
     local apk
