@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "com.imaboli.vibemusic"
     compileSdk = 35
+    buildToolsVersion = "36.0.0"
     defaultConfig {
         applicationId = "com.imaboli.vibemusic"
         minSdk = 23
@@ -53,4 +54,5 @@ dependencies {
     implementation("net.jthink:jaudiotagger:3.0.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
+
 
