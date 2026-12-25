@@ -11,33 +11,115 @@ BUILD_TOOLS="build-tools;36.0.0"
 TOOLS_DIR="${TOOLS_DIR:-$HOME/.vibemusic-build}"
 export ANDROID_HOME="${ANDROID_HOME:-$TOOLS_DIR/android-sdk}"
 
-step() { printf '\n\033[1;35m==> %s\033[0m\n' "$*"; }
-die() { printf '\n\033[1;31mخطا: %s\033[0m\n' "$*" >&2; exit 1; }
-trap 'die "ساخت متوقف شد (خط $LINENO). پیام‌های بالا دلیلش را نشان می‌دهند."' ERR
+# Colors and animation only on a real terminal; logs and pipes get plain text.
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+    BOLD=$'\033[1m' DIM=$'\033[2m' RESET=$'\033[0m'
+    PINK=$'\033[38;5;205m' PURPLE=$'\033[38;5;135m' CYAN=$'\033[38;5;87m'
+    GREEN=$'\033[38;5;84m' RED=$'\033[38;5;203m' YELLOW=$'\033[38;5;221m'
+    FANCY=1
+else
+    BOLD="" DIM="" RESET="" PINK="" PURPLE="" CYAN="" GREEN="" RED="" YELLOW="" FANCY=0
+fi
+TOTAL_STEPS=5
+STEP=0
+LOG=""
+
+banner() {
+    printf '%s\n' "" \
+        "${PURPLE}  ╭──────────────────────────────────────────────╮${RESET}" \
+        "${PURPLE}  │${RESET}                                              ${PURPLE}│${RESET}" \
+        "${PURPLE}  │${RESET}     ${PINK}${BOLD}🎧  V I B E   M U S I C${RESET}                  ${PURPLE}│${RESET}" \
+        "${PURPLE}  │${RESET}     ${CYAN}APK Builder${RESET} ${DIM}· from zero to install${RESET}       ${PURPLE}│${RESET}" \
+        "${PURPLE}  │${RESET}                                              ${PURPLE}│${RESET}" \
+        "${PURPLE}  ╰──────────────────────────────────────────────╯${RESET}"
+}
+
+# A step header with an overall progress bar.
+step() {
+    STEP=$((STEP + 1))
+    local width=30 done_part bar="" i
+    done_part=$((width * (STEP - 1) / TOTAL_STEPS))
+    for ((i = 0; i < width; i++)); do
+        if ((i < done_part)); then bar+="█"; else bar+="░"; fi
+    done
+    printf '\n%s[%d/%d]%s %s%s%s\n      %s%s%s %d%%\n' "$PINK$BOLD" "$STEP" "$TOTAL_STEPS" "$RESET" \
+        "$BOLD" "$*" "$RESET" "$PURPLE" "$bar" "$RESET" $((100 * (STEP - 1) / TOTAL_STEPS))
+}
+
+clock() { printf '%02d:%02d' $(($1 / 60)) $(($1 % 60)); }
+
+# run "message" command...: the output goes to the log while a spinner and a timer run.
+run() {
+    local message="$1" start=$SECONDS pid i=0 status=0
+    local frames=("⠋" "⠙" "⠹" "⠸" "⠼" "⠴" "⠦" "⠧" "⠇" "⠏")
+    shift
+    printf '\n### %s\n' "$message" >>"$LOG"
+    "$@" >>"$LOG" 2>&1 </dev/null &
+    pid=$!
+    if ((FANCY)); then
+        while kill -0 "$pid" 2>/dev/null; do
+            printf '\r      %s%s%s %s %s%s%s ' "$CYAN" "${frames[i++ % 10]}" "$RESET" "$message" \
+                "$DIM" "$(clock $((SECONDS - start)))" "$RESET"
+            sleep 0.1
+        done
+    else
+        printf '      ... %s\n' "$message"
+    fi
+    wait "$pid" || status=$?
+    ((FANCY)) && printf '\r\033[K'
+    if ((status != 0)); then
+        printf '      %s✗ %s%s\n' "$RED" "$message" "$RESET"
+        die "The command failed (exit code $status)."
+    fi
+    printf '      %s✓%s %s %s(%s)%s\n' "$GREEN" "$RESET" "$message" "$DIM" "$(clock $((SECONDS - start)))" "$RESET"
+}
+
+die() {
+    trap - ERR
+    printf '\n%s✗ Error:%s %s\n' "$RED$BOLD" "$RESET" "$*" >&2
+    if [ -n "$LOG" ] && [ -s "$LOG" ]; then
+        printf '\n%sLast lines of the log:%s\n' "$YELLOW" "$RESET" >&2
+        tail -n 25 "$LOG" >&2
+        printf '\n%sFull log: %s%s\n' "$DIM" "$LOG" "$RESET" >&2
+    fi
+    exit 1
+}
+trap 'die "Build stopped at line $LINENO."' ERR
 
 # Everything runs inside main, so "curl ... | bash" reads the whole script before starting.
 main() {
+    banner
     # Google ships the Android build tools for x86_64 only.
-    [ "$(uname -m)" = "x86_64" ] || die "فقط روی پردازنده‌ی x86_64 کار می‌کند (این دستگاه: $(uname -m))."
-    command -v apt-get >/dev/null || die "این اسکریپت برای اوبونتو و دبیان است."
+    [ "$(uname -m)" = "x86_64" ] || die "Only x86_64 processors are supported (this machine: $(uname -m))."
+    command -v apt-get >/dev/null || die "This script is made for Ubuntu and Debian."
 
-    step "۱ از ۵: نصب بسته‌های پایه و Java 17"
     local sudo=""
     if [ "$(id -u)" -ne 0 ]; then
-        command -v sudo >/dev/null || die "با کاربر root اجرا کنید یا sudo نصب کنید."
+        command -v sudo >/dev/null || die "Run as root or install sudo."
         sudo="sudo"
+        sudo -v
     fi
-    $sudo apt-get update -qq </dev/null
-    $sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
-        ca-certificates curl unzip git openjdk-17-jdk-headless </dev/null
+    mkdir -p "$TOOLS_DIR" "$ANDROID_HOME"
+    LOG="$TOOLS_DIR/build.log"
+    : >"$LOG"
+    local started=$SECONDS
+    printf '\n  %s%s · %s CPU · %s RAM · %s free%s\n' "$DIM" \
+        "$(. /etc/os-release && echo "$PRETTY_NAME")" "$(nproc)" \
+        "$(awk '/MemTotal/ { printf "%.1f GB", $2 / 1048576 }' /proc/meminfo)" \
+        "$(df -h --output=avail "$TOOLS_DIR" | tail -n 1 | tr -d ' ')" "$RESET"
+
+    step "System packages and Java 17"
+    run "Updating the package list" $sudo apt-get update
+    run "Installing Java 17, git, curl and unzip" $sudo env DEBIAN_FRONTEND=noninteractive \
+        apt-get install -y ca-certificates curl unzip git openjdk-17-jdk-headless
     export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
     export PATH="$JAVA_HOME/bin:$PATH"
-    mkdir -p "$TOOLS_DIR" "$ANDROID_HOME"
 
-    step "۲ از ۵: دانلود Android SDK"
+    step "Android SDK"
     local sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
     if [ ! -x "$sdkmanager" ]; then
-        curl -fL --retry 3 -o "$TOOLS_DIR/cmdline-tools.zip" "https://dl.google.com/android/repository/$CMDLINE_TOOLS_ZIP"
+        run "Downloading the command line tools" \
+            curl -fL --retry 3 -o "$TOOLS_DIR/cmdline-tools.zip" "https://dl.google.com/android/repository/$CMDLINE_TOOLS_ZIP"
         rm -rf "$ANDROID_HOME/cmdline-tools"
         mkdir -p "$ANDROID_HOME/cmdline-tools"
         unzip -q "$TOOLS_DIR/cmdline-tools.zip" -d "$ANDROID_HOME/cmdline-tools"
@@ -45,18 +127,21 @@ main() {
         rm "$TOOLS_DIR/cmdline-tools.zip"
     fi
     # "yes" ends with a broken pipe once sdkmanager is done, which is not a failure.
-    (set +o pipefail; yes | "$sdkmanager" --licenses >/dev/null)
-    "$sdkmanager" "platform-tools" "$PLATFORM" "$BUILD_TOOLS" </dev/null >/dev/null
+    run "Accepting the SDK licenses" bash -c 'yes | "$1" --licenses' _ "$sdkmanager"
+    run "Installing platform 35 and build tools" "$sdkmanager" "platform-tools" "$PLATFORM" "$BUILD_TOOLS"
 
-    step "۳ از ۵: دانلود Gradle $GRADLE_VERSION"
+    step "Gradle $GRADLE_VERSION"
     local gradle="$TOOLS_DIR/gradle-$GRADLE_VERSION/bin/gradle"
     if [ ! -x "$gradle" ]; then
-        curl -fL --retry 3 -o "$TOOLS_DIR/gradle.zip" "https://services.gradle.org/distributions/gradle-$GRADLE_VERSION-bin.zip"
-        unzip -qo "$TOOLS_DIR/gradle.zip" -d "$TOOLS_DIR"
+        run "Downloading Gradle" \
+            curl -fL --retry 3 -o "$TOOLS_DIR/gradle.zip" "https://services.gradle.org/distributions/gradle-$GRADLE_VERSION-bin.zip"
+        run "Unpacking Gradle" unzip -qo "$TOOLS_DIR/gradle.zip" -d "$TOOLS_DIR"
         rm "$TOOLS_DIR/gradle.zip"
+    else
+        printf '      %s✓%s Already installed\n' "$GREEN" "$RESET"
     fi
 
-    step "۴ از ۵: آماده‌سازی سورس پروژه"
+    step "Project source"
     local script_dir project
     script_dir="$(cd "$(dirname "${BASH_SOURCE[0]:-.}")" && pwd)"
     if [ -f "$script_dir/app/build.gradle.kts" ]; then
@@ -64,27 +149,35 @@ main() {
     else
         project="$HOME/VibeMusic"
         if [ -d "$project/.git" ]; then
-            git -C "$project" pull --ff-only
+            run "Updating the source" git -C "$project" pull --ff-only
         else
-            git clone --depth 1 "$REPO_URL" "$project"
+            run "Cloning the repository" git clone --depth 1 "$REPO_URL" "$project"
         fi
     fi
-    echo "پوشه‌ی پروژه: $project"
+    printf '      %s✓%s Project folder: %s\n' "$GREEN" "$RESET" "$project"
 
-    step "۵ از ۵: ساخت APK (بار اول چند دقیقه طول می‌کشد)"
+    step "Building the APK (the first build takes a few minutes)"
     # Give Gradle about half of the memory, between 1 and 3 GB, so small servers do not run out.
     local heap
     heap=$(awk '/MemTotal/ { m = int($2 / 2048); if (m < 1024) m = 1024; if (m > 3072) m = 3072; print m }' /proc/meminfo)
     local out="$project/app/build/outputs/apk/release"
     rm -f "$out"/*.apk
-    "$gradle" -p "$project" assembleRelease --no-daemon --max-workers=2 \
+    run "Compiling Vibe Music" "$gradle" -p "$project" assembleRelease --no-daemon --max-workers=2 \
         "-Dorg.gradle.jvmargs=-Xmx${heap}m -Dfile.encoding=UTF-8" \
-        -Pkotlin.compiler.execution.strategy=in-process </dev/null
+        -Pkotlin.compiler.execution.strategy=in-process
 
     local apk
     apk=$(find "$out" -maxdepth 1 -name '*.apk' | head -n 1)
-    [ -n "$apk" ] || die "ساخت تمام شد ولی فایل APK پیدا نشد."
-    printf '\n\033[1;32m✅ APK ساخته شد:\033[0m\n%s\n(حجم: %s)\n' "$apk" "$(du -h "$apk" | cut -f1)"
+    [ -n "$apk" ] || die "The build finished but no APK was found."
+
+    local line="${PURPLE}  ──────────────────────────────────────────────${RESET}"
+    printf '\n      %s%s%s 100%%\n' "$GREEN" "██████████████████████████████" "$RESET"
+    printf '\n%s\n  %s🎉 APK is ready!%s\n%s\n' "$line" "$GREEN$BOLD" "$RESET" "$line"
+    printf '  📦 File : %s\n' "${apk##*/}"
+    printf '  📏 Size : %s\n' "$(du -h "$apk" | cut -f1)"
+    printf '  ⏱  Time : %s\n' "$(clock $((SECONDS - started)))"
+    printf '  🔑 SHA-256 : %s\n' "$(sha256sum "$apk" | cut -d' ' -f1)"
+    printf '\n  📍 Path:\n  %s%s%s\n%s\n' "$CYAN$BOLD" "$apk" "$RESET" "$line"
 }
 
 main "$@"
