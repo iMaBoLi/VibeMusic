@@ -1,5 +1,6 @@
 package com.imaboli.vibemusic.ui
 
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -30,6 +31,7 @@ import kotlin.math.sin
 @Composable
 fun Modifier.nowPlaying(playing: Boolean, radius: Int): Modifier {
     val c = MaterialTheme.colorScheme
+    val theme = LocalVibe.current.theme
     val shift = if (playing) {
         val value by rememberInfiniteTransition(label = "row").animateFloat(
             0f, 1f, infiniteRepeatable(tween(2200, easing = LinearEasing)), label = "shift",
@@ -43,10 +45,10 @@ fun Modifier.nowPlaying(playing: Boolean, radius: Int): Modifier {
             start = Offset(shift * span, 0f), end = Offset(shift * span + span, size.height),
             tileMode = TileMode.Repeated,
         )
-        val corner = CornerRadius(radius.dp.toPx())
-        drawRoundRect(brush, cornerRadius = corner, alpha = 0.22f)
+        val outline = themeShape(theme, radius).createOutline(size, layoutDirection, this)
+        drawOutline(outline, brush, alpha = 0.22f)
         drawContent()
-        drawRoundRect(brush, cornerRadius = corner, style = Stroke(2.dp.toPx()))
+        drawOutline(outline, brush, style = Stroke(2.dp.toPx()))
     }
 }
 

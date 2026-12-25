@@ -2,6 +2,9 @@
 
 package com.imaboli.vibemusic.ui
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -110,20 +113,49 @@ fun MiniPlayer(model: MainViewModel, onOpen: () -> Unit) {
     val track = state.current ?: return
     val position by rememberPosition(model, track.id)
     val c = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(28.dp)
+    val vibe = LocalVibe.current
+    val shape = themeShape(vibe.theme, 28)
+    // While a song plays the whole bar floats, its cover spins and a light runs around its edge.
+    val motion = if (state.playing) {
+        val transition = rememberInfiniteTransition(label = "mini")
+        val bob by transition.animateFloat(-1f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "bob")
+        val sweep by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "sweep")
+        bob to sweep
+    } else 0f to 0f
+    val (bob, sweep) = motion
+    val spin = rememberSpin(state.playing, 45f)
     Column(
         Modifier.padding(horizontal = 12.dp, vertical = 10.dp).widthIn(max = 520.dp).fillMaxWidth()
+            .graphicsLayer {
+                translationY = bob * 4.dp.toPx()
+                scaleX = 1f + bob * 0.008f
+                scaleY = scaleX
+            }
             .shadow(14.dp, shape, spotColor = c.primary)
             .clip(shape)
             // Opaque on purpose: the list scrolls behind it.
             .background(c.primaryContainer.copy(alpha = 0.6f).compositeOver(c.surfaceContainerHigh))
-            .border(1.dp, c.primary.copy(alpha = 0.45f), shape)
+            .drawWithContent {
+                drawContent()
+                val x = sweep * size.width * 2
+                drawOutline(
+                    shape.createOutline(size, layoutDirection, this),
+                    Brush.linearGradient(
+                        listOf(c.primary, c.tertiary, c.primary.copy(alpha = 0.3f), c.primary),
+                        Offset(x, 0f), Offset(x + size.width, size.height), TileMode.Repeated,
+                    ),
+                    style = Stroke(2.dp.toPx()),
+                )
+            }
             .clickable(onClick = onOpen),
     ) {
         Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Artwork(track.uri, Modifier.size(46.dp).clip(CircleShape), size = 128)
+            Artwork(track.uri, Modifier.size(46.dp).graphicsLayer { rotationZ = spin.value }.clip(CircleShape), size = 128)
             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                Text(track.title, Modifier.basicMarquee(), maxLines = 1, style = MaterialTheme.typography.titleSmall)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (state.playing) PlayingBars(true, Modifier.padding(end = 6.dp).size(24.dp).clip(CircleShape))
+                    Text(track.title, Modifier.basicMarquee(), maxLines = 1, style = MaterialTheme.typography.titleSmall)
+                }
                 Text(unknownArtist(track.artist), maxLines = 1, style = MaterialTheme.typography.bodySmall)
             }
             Row {
@@ -156,7 +188,7 @@ fun PlayerScreen(model: MainViewModel, onClose: () -> Unit, onSheet: (Sheet) -> 
 }
 
 @Composable
-private fun PlayerBackground(style: PlayerStyle, uri: android.net.Uri?) {
+internal fun PlayerBackground(style: PlayerStyle, uri: android.net.Uri?) {
     val c = MaterialTheme.colorScheme
     val drift by rememberInfiniteTransition(label = "bg").animateFloat(
         0f, 1f, infiniteRepeatable(tween(7000), RepeatMode.Reverse), label = "drift",
@@ -357,12 +389,6 @@ private fun PlayerBody(
             }
         }
     }
-}
-
-private fun themeFont(style: PlayerStyle): FontFamily = when (style) {
-    PlayerStyle.VINYL, PlayerStyle.SAKURA, PlayerStyle.ROYAL -> FontFamily.Serif
-    PlayerStyle.CASSETTE, PlayerStyle.CIRCLE, PlayerStyle.MATRIX -> FontFamily.Monospace
-    else -> FontFamily.Default
 }
 
 /** Swipe for previous and next; double tap either half to jump ten seconds. */

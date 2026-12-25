@@ -13,7 +13,7 @@ object Codec {
 
     fun encode(s: Settings): JSONObject = JSONObject()
         .put("themeMode", s.themeMode.name).put("palette", s.palette.name)
-        .put("appStyle", s.appStyle.name).put("playerStyle", s.playerStyle.name).put("amoled", s.amoled)
+        .put("appStyle", s.appStyle.name).put("playerStyle", s.playerStyle.name).put("titleStyle", s.titleStyle.name).put("amoled", s.amoled)
         .put("cornerRadius", s.cornerRadius).put("fontScale", s.fontScale.toDouble())
         .put("compactList", s.compactList).put("visualizer", s.visualizer)
         .put("visualizerStyle", s.visualizerStyle.name).put("keepScreenOn", s.keepScreenOn)
@@ -29,6 +29,7 @@ object Codec {
         palette = o.enum("palette", d.palette),
         appStyle = o.enum("appStyle", d.appStyle),
         playerStyle = o.enum("playerStyle", d.playerStyle),
+        titleStyle = o.enum("titleStyle", d.titleStyle),
         amoled = o.optBoolean("amoled", d.amoled),
         cornerRadius = o.optInt("cornerRadius", d.cornerRadius).coerceIn(0, 36),
         fontScale = o.optDouble("fontScale", d.fontScale.toDouble()).toFloat().coerceIn(0.85f, 1.3f),

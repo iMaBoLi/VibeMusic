@@ -1,5 +1,13 @@
 package com.imaboli.vibemusic.ui
 
+import android.content.Context
+import android.net.Uri
+import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import com.imaboli.vibemusic.data.PlayerStyle
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -53,7 +61,43 @@ fun Palette.colors(): Pair<Color, Color> = when (this) {
     Palette.ARTWORK -> Color(0xFF5E7CE2) to Color(0xFFB56FD8)
 }
 
-data class Vibe(val style: AppStyle, val radius: Int, val dark: Boolean, val compact: Boolean)
+data class Vibe(
+    val style: AppStyle,
+    val radius: Int,
+    val dark: Boolean,
+    val compact: Boolean,
+    val theme: PlayerStyle = PlayerStyle.GLASS,
+)
+
+/** The palette colours and light or dark mode, before a theme is laid over them. */
+val LocalBaseScheme = staticCompositionLocalOf { darkColorScheme() }
+val LocalBaseDark = staticCompositionLocalOf { true }
+
+fun themeFont(style: PlayerStyle): FontFamily = when (style) {
+    PlayerStyle.VINYL, PlayerStyle.SAKURA, PlayerStyle.ROYAL -> FontFamily.Serif
+    PlayerStyle.CASSETTE, PlayerStyle.CIRCLE, PlayerStyle.MATRIX -> FontFamily.Monospace
+    else -> FontFamily.Default
+}
+
+/** The corner language of each theme, used by cards, rows and the floating player. */
+fun themeShape(style: PlayerStyle, radius: Int): Shape = when (style) {
+    PlayerStyle.OCEAN -> RoundedCornerShape(radius.dp, radius.dp, (radius / 4).dp, radius.dp)
+    PlayerStyle.SAKURA -> RoundedCornerShape(radius.dp, (radius / 4).dp, radius.dp, (radius / 4).dp)
+    PlayerStyle.ROYAL, PlayerStyle.CIRCLE -> CutCornerShape((radius / 2).dp)
+    PlayerStyle.CASSETTE -> RoundedCornerShape(minOf(radius, 8).dp)
+    PlayerStyle.MATRIX -> RoundedCornerShape(minOf(radius, 3).dp)
+    PlayerStyle.MINIMAL -> RoundedCornerShape(0.dp)
+    else -> RoundedCornerShape(radius.dp)
+}
+
+private fun Typography.withFont(font: FontFamily): Typography {
+    fun TextStyle.f() = copy(fontFamily = font)
+    return Typography(
+        displayLarge.f(), displayMedium.f(), displaySmall.f(), headlineLarge.f(), headlineMedium.f(),
+        headlineSmall.f(), titleLarge.f(), titleMedium.f(), titleSmall.f(), bodyLarge.f(), bodyMedium.f(),
+        bodySmall.f(), labelLarge.f(), labelMedium.f(), labelSmall.f(),
+    )
+}
 
 val LocalVibe = staticCompositionLocalOf { Vibe(AppStyle.GLASS, 22, true, false) }
 
@@ -112,11 +156,9 @@ fun isDark(s: Settings): Boolean = when (s.themeMode) {
     ThemeMode.DARK -> true
 }
 
-@Composable
-fun VibeTheme(s: Settings, artworkColor: Color?, content: @Composable () -> Unit) {
-    val dark = isDark(s)
-    val context = LocalContext.current
-    val colors = if (s.palette == Palette.DYNAMIC && Build.VERSION.SDK_INT >= 31) {
+/** Colours of the chosen palette; themes other than Glass replace most of them. */
+fun baseScheme(s: Settings, context: Context, dark: Boolean, artworkColor: Color?): ColorScheme =
+    if (s.palette == Palette.DYNAMIC && Build.VERSION.SDK_INT >= 31) {
         val dynamic = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         if (dark && s.amoled) dynamic.copy(background = Color.Black, surface = Color.Black) else dynamic
     } else {
@@ -127,6 +169,13 @@ fun VibeTheme(s: Settings, artworkColor: Color?, content: @Composable () -> Unit
         }
         scheme(a, b, dark, s.amoled)
     }
+
+@Composable
+fun VibeTheme(s: Settings, artworkColor: Color?, content: @Composable () -> Unit) {
+    val baseDark = isDark(s)
+    val base = baseScheme(s, LocalContext.current, baseDark, artworkColor)
+    val colors = playerScheme(s.playerStyle, base, baseDark)
+    val dark = if (s.playerStyle == PlayerStyle.GLASS) baseDark else colors.background.luminance() < 0.5f
     val density = LocalDensity.current
     val radius = s.cornerRadius
     val shape = RoundedCornerShape(radius.dp)
@@ -135,23 +184,35 @@ fun VibeTheme(s: Settings, artworkColor: Color?, content: @Composable () -> Unit
         // The interface is English only, so it stays left-to-right on right-to-left devices.
         LocalLayoutDirection provides LayoutDirection.Ltr,
         LocalDensity provides Density(density.density, density.fontScale * s.fontScale),
-        LocalVibe provides Vibe(s.appStyle, radius, dark, s.compactList),
+        LocalBaseScheme provides base,
+        LocalBaseDark provides baseDark,
+        LocalVibe provides Vibe(s.appStyle, radius, dark, s.compactList, s.playerStyle),
     ) {
         MaterialTheme(
             colorScheme = colors,
-            typography = VibeTypography,
+            typography = VibeTypography.withFont(themeFont(s.playerStyle)),
             shapes = Shapes(small, small, shape, shape, shape),
             content = content,
         )
     }
 }
 
-/** The card look of the chosen app style. */
+/** The card look of the chosen theme; Glass follows the app style. */
 @Composable
 fun Modifier.vibeSurface(radius: Int = LocalVibe.current.radius): Modifier {
     val vibe = LocalVibe.current
     val c = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(radius.dp)
+    val shape = themeShape(vibe.theme, radius)
+    if (vibe.theme != PlayerStyle.GLASS) {
+        if (vibe.theme == PlayerStyle.MINIMAL) return clip(shape)
+        val edge = when (vibe.theme) {
+            PlayerStyle.CASSETTE -> Brush.linearGradient(listOf(c.onBackground, c.onBackground))
+            PlayerStyle.ROYAL, PlayerStyle.MATRIX ->
+                Brush.linearGradient(listOf(c.primary.copy(alpha = 0.55f), c.primary.copy(alpha = 0.3f)))
+            else -> Brush.linearGradient(listOf(c.primary.copy(alpha = 0.6f), c.tertiary.copy(alpha = 0.35f)))
+        }
+        return clip(shape).background(c.surfaceVariant.copy(alpha = 0.82f)).border(1.dp, edge, shape)
+    }
     return when (vibe.style) {
         AppStyle.GLASS -> clip(shape)
             .background(
@@ -171,25 +232,30 @@ fun Modifier.vibeSurface(radius: Int = LocalVibe.current.radius): Modifier {
     }
 }
 
-/** Full-screen background that matches the app style. */
+/** Full-screen background of the theme. [decorate] is false while the player covers it. */
 @Composable
-fun VibeBackground(content: @Composable BoxScope.() -> Unit) {
+fun VibeBackground(artUri: Uri?, decorate: Boolean, content: @Composable BoxScope.() -> Unit) {
     val vibe = LocalVibe.current
     val c = MaterialTheme.colorScheme
-    val brush = when (vibe.style) {
-        AppStyle.GLASS -> Brush.linearGradient(
+    val themed = vibe.theme != PlayerStyle.GLASS
+    val brush = when {
+        !themed && vibe.style == AppStyle.GLASS -> Brush.linearGradient(
             listOf(
                 c.primary.copy(alpha = 0.32f).compositeOver(c.background),
                 c.background,
                 c.tertiary.copy(alpha = 0.24f).compositeOver(c.background),
             ),
         )
-        AppStyle.SOFT -> Brush.verticalGradient(
+        !themed && vibe.style == AppStyle.SOFT -> Brush.verticalGradient(
             listOf(c.primary.copy(alpha = 0.14f).compositeOver(c.background), c.background),
         )
         else -> Brush.verticalGradient(listOf(c.background, c.background))
     }
     CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides c.onBackground) {
-        Box(Modifier.fillMaxSize().background(c.background).background(brush), content = content)
+        Box(Modifier.fillMaxSize().background(c.background).background(brush)) {
+            // Faded, so lists stay readable over the artwork of the theme.
+            if (themed && decorate) Box(Modifier.fillMaxSize().alpha(0.6f)) { PlayerBackground(vibe.theme, artUri) }
+            content()
+        }
     }
 }

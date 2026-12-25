@@ -73,7 +73,7 @@ fun VibeApp(model: MainViewModel, onRequestAccess: () -> Unit) {
         var sheet by remember { mutableStateOf<Sheet?>(null) }
         val showPlayer = playerOpen && player.current != null
 
-        VibeBackground {
+        VibeBackground(player.current?.uri, decorate = !showPlayer) {
             Box(Modifier.fillMaxSize()) {
                 AnimatedContent(
                     showPlayer,
@@ -101,6 +101,7 @@ fun VibeApp(model: MainViewModel, onRequestAccess: () -> Unit) {
                                     onDashboard = { dashboard = true },
                                     onMenu = { menu = it },
                                     onRequestAccess = onRequestAccess,
+                                    onSheet = { sheet = it },
                                 )
                             }
                             androidx.compose.animation.AnimatedVisibility(

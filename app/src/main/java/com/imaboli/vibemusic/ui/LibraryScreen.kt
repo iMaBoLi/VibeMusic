@@ -2,6 +2,10 @@
 
 package com.imaboli.vibemusic.ui
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
@@ -31,7 +35,8 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Folder
@@ -126,6 +131,7 @@ fun LibraryScreen(
     onDashboard: () -> Unit,
     onMenu: (SongMenu) -> Unit,
     onRequestAccess: () -> Unit,
+    onSheet: (Sheet) -> Unit,
 ) {
     val all by model.songs.collectAsState()
     val hasAccess by model.access.collectAsState()
@@ -156,20 +162,27 @@ fun LibraryScreen(
                     placeholder = { Text("Search songs, artists, albums") },
                 )
             } else {
-                Text(
-                    group?.title(user) ?: "Vibe Music",
-                    Modifier.weight(1f).padding(horizontal = 8.dp),
-                    style = MaterialTheme.typography.headlineSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (group == null) {
+                    Box(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                        AppTitle(settings.titleStyle, Modifier.clickable { onSheet(Sheet.TitleStyles) })
+                    }
+                } else {
+                    Text(
+                        group.title(user),
+                        Modifier.weight(1f).padding(horizontal = 8.dp),
+                        style = MaterialTheme.typography.headlineSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             IconButton({
                 searching = !searching
                 query = ""
             }) { Icon(if (searching) Icons.Rounded.Close else Icons.Rounded.Search, "Search") }
             SortButton(model)
-            IconButton(onDashboard) { Icon(Icons.Rounded.Dashboard, "Dashboard") }
+            IconButton({ onSheet(Sheet.Themes) }) { Icon(Icons.Rounded.Palette, "App theme") }
+            IconButton(onDashboard) { Icon(Icons.Rounded.Settings, "Settings") }
         }
 
         val browsing = hasAccess && !(scanning && all.isEmpty())
@@ -283,39 +296,56 @@ private fun SongList(
     header: @Composable () -> Unit = {},
 ) {
     val state by model.player.state.collectAsState()
+    val floating = if (state.current != null) FloatingPlayerSpace else 0.dp
     Column(Modifier.fillMaxSize()) {
         header()
         if (songs.isEmpty()) {
             Empty("Nothing here yet.")
             return@Column
         }
-        LazyColumn(contentPadding = PaddingValues(bottom = FloatingPlayerSpace)) {
-            item {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Button({ model.player.play(songs, 0) }) {
-                        Icon(Icons.Rounded.PlayArrow, null)
-                        Text("Play all")
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    FilledTonalButton({ model.player.play(songs, 0, shuffle = true) }) {
-                        Icon(Icons.Rounded.Shuffle, null)
-                        Text("Shuffle")
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Text("${songs.size}", style = MaterialTheme.typography.labelLarge)
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = floating + 88.dp)) {
+                item {
+                    Text(
+                        "🎶 ${songs.size} songs",
+                        Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                itemsIndexed(songs) { index, song ->
+                    SongRow(
+                        song = song,
+                        current = state.current?.id == song.id,
+                        playing = state.playing,
+                        onClick = { model.player.play(songs, index) },
+                        onMenu = { onMenu(SongMenu(song, playlistId)) },
+                    )
                 }
             }
-            itemsIndexed(songs) { index, song ->
-                SongRow(
-                    song = song,
-                    current = state.current?.id == song.id,
-                    playing = state.playing,
-                    onClick = { model.player.play(songs, index) },
-                    onMenu = { onMenu(SongMenu(song, playlistId)) },
-                )
+            val bottom by animateDpAsState(floating + 12.dp, label = "fab")
+            Row(
+                Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottom),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                FloatingAction(Icons.Rounded.Shuffle, "Shuffle", primary = false) { model.player.play(songs, 0, shuffle = true) }
+                FloatingAction(Icons.Rounded.PlayArrow, "Play all", primary = true) { model.player.play(songs, 0) }
             }
         }
     }
+}
+
+/** A round action hovering over the list, shaped like the buttons of the theme. */
+@Composable
+private fun FloatingAction(icon: ImageVector, label: String, primary: Boolean, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val shape = buttonShape(LocalVibe.current.theme)
+    val fill = if (primary) c.primary else c.surfaceContainerHigh
+    Box(
+        Modifier.appear().size(58.dp).shadow(10.dp, shape, spotColor = c.primary).clip(shape).background(fill)
+            .border(1.5.dp, c.primary, shape).clickable(onClickLabel = label, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, label, Modifier.size(28.dp), tint = if (primary) c.onPrimary else c.primary) }
 }
 
 @Composable

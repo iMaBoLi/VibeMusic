@@ -86,7 +86,7 @@ fun ThemeGrid(selected: PlayerStyle, onPick: (PlayerStyle) -> Unit) {
 @Composable
 private fun ThemeCard(style: PlayerStyle, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val app = MaterialTheme.colorScheme
-    val c = playerScheme(style, app, LocalVibe.current.dark)
+    val c = playerScheme(style, LocalBaseScheme.current, LocalBaseDark.current)
     val scale by animateFloatAsState(if (selected) 1f else 0.94f, spring(Spring.DampingRatioMediumBouncy), label = "card")
     val shape = RoundedCornerShape(22.dp)
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {

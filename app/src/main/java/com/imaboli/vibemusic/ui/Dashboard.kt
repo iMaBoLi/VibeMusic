@@ -195,7 +195,11 @@ private fun Range(title: String, value: Float, range: ClosedFloatingPointRange<F
 @Composable
 private fun Look(model: MainViewModel, s: Settings) {
     fun edit(change: (Settings) -> Settings) = model.store.edit(change)
+    Card("App theme") {
+        ThemeGrid(s.playerStyle) { v -> edit { it.copy(playerStyle = v) } }
+    }
     Card("Mode") {
+        Text("Used by the Glass and Minimal themes.", style = MaterialTheme.typography.bodySmall)
         Choices(ThemeMode.entries, s.themeMode, {
             when (it) {
                 ThemeMode.SYSTEM -> "System"
@@ -214,7 +218,8 @@ private fun Look(model: MainViewModel, s: Settings) {
                         .border(3.dp, if (p == s.palette) MaterialTheme.colorScheme.onSurface else androidx.compose.ui.graphics.Color.Transparent, CircleShape)
                         .padding(5.dp)
                         .background(Brush.linearGradient(listOf(a, b)), CircleShape)
-                        .clickable { edit { it.copy(palette = p) } },
+                        // Palettes and app styles belong to the Glass theme, so picking one switches to it.
+                        .clickable { edit { it.copy(palette = p, playerStyle = PlayerStyle.GLASS) } },
                 )
             }
         }
@@ -229,7 +234,7 @@ private fun Look(model: MainViewModel, s: Settings) {
                 AppStyle.SOFT -> "Soft"
                 AppStyle.MINIMAL -> "Minimal"
             }
-        }) { v -> edit { it.copy(appStyle = v) } }
+        }) { v -> edit { it.copy(appStyle = v, playerStyle = PlayerStyle.GLASS) } }
         Range("Corner radius", s.cornerRadius.toFloat(), 0f..36f, "${s.cornerRadius}") { v ->
             edit { it.copy(cornerRadius = v.roundToInt()) }
         }
@@ -256,9 +261,6 @@ private fun paletteName(p: Palette): String = when (p) {
 
 @Composable
 private fun PlayerSettings(model: MainViewModel, s: Settings) {
-    Card("Player style") {
-        ThemeGrid(s.playerStyle) { v -> model.store.edit { it.copy(playerStyle = v) } }
-    }
     Card("Visualizer") {
         Toggle("Show visualizer", s.visualizer) { v -> model.store.edit { it.copy(visualizer = v) } }
         Choices(VisualizerStyle.entries, s.visualizerStyle, {

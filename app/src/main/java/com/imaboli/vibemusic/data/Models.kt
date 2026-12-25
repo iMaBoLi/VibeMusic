@@ -24,12 +24,16 @@ enum class PlayerStyle {
     GLASS, VINYL, CASSETTE, IMMERSIVE, CIRCLE, MINIMAL, AURORA, SYNTHWAVE, OCEAN, SAKURA, ROYAL, MATRIX,
 }
 enum class VisualizerStyle { BARS, WAVE, RADIAL }
+/** How the app name at the top of the home page is drawn. */
+enum class TitleStyle { GRADIENT, NEON, OUTLINE, BADGE, RETRO, TYPEWRITER, WAVE, SPACED }
 
 data class Settings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val palette: Palette = Palette.AURORA,
     val appStyle: AppStyle = AppStyle.GLASS,
+    /** The theme of the whole app and the player. */
     val playerStyle: PlayerStyle = PlayerStyle.GLASS,
+    val titleStyle: TitleStyle = TitleStyle.GRADIENT,
     val amoled: Boolean = false,
     val cornerRadius: Int = 22,
     val fontScale: Float = 1f,

@@ -1,5 +1,6 @@
 package com.imaboli.vibemusic.ui
 
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -161,6 +162,11 @@ fun playerScheme(style: PlayerStyle, base: ColorScheme, appDark: Boolean): Color
             background = bg, onBackground = ink, surface = bg, onSurface = ink,
             surfaceVariant = variant, onSurfaceVariant = ink.copy(alpha = 0.7f),
             surfaceContainer = variant, surfaceContainerHigh = variant, surfaceContainerHighest = variant,
+            surfaceContainerLow = lerp(bg, variant, 0.6f), surfaceContainerLowest = bg,
+            primaryContainer = lerp(bg, primary, 0.25f), onPrimaryContainer = ink,
+            secondaryContainer = lerp(bg, primary, 0.25f), onSecondaryContainer = ink, onSecondary = onPrimary,
+            onTertiary = onPrimary, outline = lerp(bg, ink, 0.4f), outlineVariant = lerp(bg, ink, 0.18f),
+            surfaceTint = primary,
         )
     return when (style) {
         PlayerStyle.GLASS -> base
@@ -182,7 +188,7 @@ fun playerScheme(style: PlayerStyle, base: ColorScheme, appDark: Boolean): Color
 
 @Composable
 fun PlayerColors(style: PlayerStyle, content: @Composable () -> Unit) {
-    val colors = playerScheme(style, MaterialTheme.colorScheme, LocalVibe.current.dark)
+    val colors = playerScheme(style, LocalBaseScheme.current, LocalBaseDark.current)
     MaterialTheme(colors, MaterialTheme.shapes, MaterialTheme.typography) {
         androidx.compose.runtime.CompositionLocalProvider(
             androidx.compose.material3.LocalContentColor provides colors.onBackground,
@@ -191,7 +197,7 @@ fun PlayerColors(style: PlayerStyle, content: @Composable () -> Unit) {
     }
 }
 
-private fun buttonShape(style: PlayerStyle): Shape = when (style) {
+internal fun buttonShape(style: PlayerStyle): Shape = when (style) {
     PlayerStyle.AURORA, PlayerStyle.SYNTHWAVE -> CircleShape
     PlayerStyle.OCEAN -> RoundedCornerShape(50, 50, 18, 50)
     PlayerStyle.SAKURA -> RoundedCornerShape(50, 18, 50, 18)

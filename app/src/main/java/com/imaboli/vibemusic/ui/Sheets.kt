@@ -65,6 +65,7 @@ import kotlinx.coroutines.delay
 sealed interface Sheet {
     data object Queue : Sheet
     data object Themes : Sheet
+    data object TitleStyles : Sheet
     data object Sleep : Sheet
     data object Speed : Sheet
     data object LyricsSheet : Sheet
@@ -123,6 +124,7 @@ fun SheetHost(model: MainViewModel, sheet: Sheet, onDismiss: () -> Unit) {
             when (sheet) {
                 Sheet.Queue -> QueueContent(model)
                 Sheet.Themes -> ThemesContent(model)
+                Sheet.TitleStyles -> TitleStylesContent(model)
                 Sheet.Sleep -> SleepContent()
                 Sheet.Speed -> SpeedControls(model)
                 Sheet.LyricsSheet -> LyricsContent(model)
@@ -172,7 +174,7 @@ private fun QueueContent(model: MainViewModel) {
 @Composable
 private fun ThemesContent(model: MainViewModel) {
     val settings by model.store.settings.collectAsState()
-    Title("🎨 Player theme")
+    Title("🎨 App theme")
     Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
         ThemeGrid(settings.playerStyle) { style -> model.store.edit { it.copy(playerStyle = style) } }
     }
