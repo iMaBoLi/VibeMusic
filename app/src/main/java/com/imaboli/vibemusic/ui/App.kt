@@ -3,9 +3,6 @@
 package com.imaboli.vibemusic.ui
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -24,7 +21,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -37,6 +33,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -93,24 +90,24 @@ fun VibeApp(model: MainViewModel, onRequestAccess: () -> Unit) {
                     if (open) {
                         PlayerScreen(model, onClose = { playerOpen = false }, onSheet = { sheet = it })
                     } else {
-                        Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
-                            Box(Modifier.weight(1f)) {
-                                AnimatedContent(dashboard, transitionSpec = { pageTransition(targetState) }, label = "page") { inDashboard ->
-                                    if (inDashboard) Dashboard(model, onClose = { dashboard = false })
-                                    else LibraryScreen(
-                                        model = model,
-                                        group = group,
-                                        onGroup = { group = it },
-                                        onDashboard = { dashboard = true },
-                                        onMenu = { menu = it },
-                                        onRequestAccess = onRequestAccess,
-                                    )
-                                }
+                        // The playing song floats over the page, so lists scroll underneath it.
+                        Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+                            AnimatedContent(dashboard, transitionSpec = { pageTransition(targetState) }, label = "page") { inDashboard ->
+                                if (inDashboard) Dashboard(model, onClose = { dashboard = false })
+                                else LibraryScreen(
+                                    model = model,
+                                    group = group,
+                                    onGroup = { group = it },
+                                    onDashboard = { dashboard = true },
+                                    onMenu = { menu = it },
+                                    onRequestAccess = onRequestAccess,
+                                )
                             }
-                            AnimatedVisibility(
+                            androidx.compose.animation.AnimatedVisibility(
                                 player.current != null,
-                                enter = slideInVertically { it } + expandVertically() + fadeIn(),
-                                exit = slideOutVertically { it } + shrinkVertically() + fadeOut(),
+                                Modifier.align(Alignment.BottomCenter),
+                                enter = slideInVertically { it } + fadeIn(),
+                                exit = slideOutVertically { it } + fadeOut(),
                             ) { MiniPlayer(model, onOpen = { playerOpen = true }) }
                         }
                     }

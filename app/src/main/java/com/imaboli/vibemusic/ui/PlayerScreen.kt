@@ -3,6 +3,7 @@
 package com.imaboli.vibemusic.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
@@ -41,6 +42,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -48,8 +50,6 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -76,6 +76,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -100,19 +101,27 @@ private fun rememberPosition(model: MainViewModel, trackId: String?): State<Long
     }
 }
 
+/** Room lists leave at the bottom so the floating player never hides the last row. */
+val FloatingPlayerSpace = 104.dp
+
 @Composable
 fun MiniPlayer(model: MainViewModel, onOpen: () -> Unit) {
     val state by model.player.state.collectAsState()
     val track = state.current ?: return
     val position by rememberPosition(model, track.id)
+    val c = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(28.dp)
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)
-            .vibeSurface()
-            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f))
+        Modifier.padding(horizontal = 12.dp, vertical = 10.dp).widthIn(max = 520.dp).fillMaxWidth()
+            .shadow(14.dp, shape, spotColor = c.primary)
+            .clip(shape)
+            // Opaque on purpose: the list scrolls behind it.
+            .background(c.primaryContainer.copy(alpha = 0.6f).compositeOver(c.surfaceContainerHigh))
+            .border(1.dp, c.primary.copy(alpha = 0.45f), shape)
             .clickable(onClick = onOpen),
     ) {
         Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Artwork(track.uri, Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)), size = 128)
+            Artwork(track.uri, Modifier.size(46.dp).clip(CircleShape), size = 128)
             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                 Text(track.title, Modifier.basicMarquee(), maxLines = 1, style = MaterialTheme.typography.titleSmall)
                 Text(unknownArtist(track.artist), maxLines = 1, style = MaterialTheme.typography.bodySmall)
@@ -127,7 +136,7 @@ fun MiniPlayer(model: MainViewModel, onOpen: () -> Unit) {
         }
         LinearProgressIndicator(
             progress = { if (state.duration > 0) position.toFloat() / state.duration else 0f },
-            modifier = Modifier.fillMaxWidth().height(2.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(2.dp),
         )
     }
 }
@@ -152,6 +161,12 @@ private fun PlayerBackground(style: PlayerStyle, uri: android.net.Uri?) {
     val drift by rememberInfiniteTransition(label = "bg").animateFloat(
         0f, 1f, infiniteRepeatable(tween(7000), RepeatMode.Reverse), label = "drift",
     )
+    // Falling petals, code rain and waves need a clock that only moves forwards.
+    val clock = if (style in animatedBackgrounds) {
+        rememberInfiniteTransition(label = "clock").animateFloat(
+            0f, 1f, infiniteRepeatable(tween(12_000, easing = LinearEasing)), label = "time",
+        )
+    } else null
     Box(Modifier.fillMaxSize().background(c.background)) {
         if (style == PlayerStyle.IMMERSIVE) {
             Artwork(uri, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.05f + drift * 0.12f; scaleY = scaleX }, size = 1080)
@@ -191,7 +206,7 @@ private fun PlayerBackground(style: PlayerStyle, uri: android.net.Uri?) {
                         drawLine(c.primary.copy(alpha = 0.3f), Offset(0f, y), Offset(w, y), 2f)
                     }
                 }
-                else -> Unit
+                else -> newThemeBackground(style, c, drift, clock?.value ?: 0f)
             }
         }
     }
@@ -222,13 +237,16 @@ private fun PlayerBody(
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 ThemedButton(style, icons.close, "Close", onClose, 44.dp)
-                Text(
-                    "${state.index + 1} / ${state.queue.size}",
-                    Modifier.weight(1f),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                StyleMenu(model, style)
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Vibe Music", style = MaterialTheme.typography.titleMedium, fontFamily = themeFont(style), maxLines = 1)
+                    Text(
+                        "${playerStyleEmoji(style)} ${playerStyleName(style)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                    )
+                }
+                ThemedButton(style, icons.style, "Player theme", { onSheet(Sheet.Themes) }, 44.dp)
             }
 
             // The cover takes whatever height is left, so the controls always reach the bottom.
@@ -260,6 +278,9 @@ private fun PlayerBody(
                             if (state.duration > 0) position.toFloat() / state.duration else 0f,
                             cover,
                         )
+                        PlayerStyle.AURORA, PlayerStyle.SYNTHWAVE, PlayerStyle.OCEAN,
+                        PlayerStyle.SAKURA, PlayerStyle.ROYAL, PlayerStyle.MATRIX,
+                        -> ThemeCover(style, uri, state.playing && visible, cover)
                         PlayerStyle.MINIMAL -> Box(cover, contentAlignment = Alignment.CenterStart) {
                             Text(
                                 track.title,
@@ -309,6 +330,16 @@ private fun PlayerBody(
                 PlayerStyle.GLASS -> Modifier.vibeSurface(32)
                 PlayerStyle.VINYL -> Modifier.background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(50))
                 PlayerStyle.CIRCLE -> Modifier.border(1.dp, MaterialTheme.colorScheme.tertiary, CutCornerShape(14.dp))
+                PlayerStyle.AURORA, PlayerStyle.OCEAN, PlayerStyle.SAKURA -> Modifier.background(
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f), RoundedCornerShape(50),
+                )
+                PlayerStyle.SYNTHWAVE -> Modifier.border(
+                    1.dp,
+                    Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary)),
+                    RoundedCornerShape(50),
+                )
+                PlayerStyle.ROYAL -> Modifier.border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f), CutCornerShape(16.dp))
+                PlayerStyle.MATRIX -> Modifier.border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
                 else -> Modifier
             }
             Row(Modifier.fillMaxWidth().then(bar).padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -329,8 +360,8 @@ private fun PlayerBody(
 }
 
 private fun themeFont(style: PlayerStyle): FontFamily = when (style) {
-    PlayerStyle.VINYL -> FontFamily.Serif
-    PlayerStyle.CASSETTE, PlayerStyle.CIRCLE -> FontFamily.Monospace
+    PlayerStyle.VINYL, PlayerStyle.SAKURA, PlayerStyle.ROYAL -> FontFamily.Serif
+    PlayerStyle.CASSETTE, PlayerStyle.CIRCLE, PlayerStyle.MATRIX -> FontFamily.Monospace
     else -> FontFamily.Default
 }
 
@@ -348,35 +379,6 @@ private fun Modifier.trackGestures(model: MainViewModel): Modifier = this
     .pointerInput(model) {
         detectTapGestures(onDoubleTap = { model.player.seekBy(if (it.x > size.width / 2) 10_000 else -10_000) })
     }
-
-@Composable
-private fun StyleMenu(model: MainViewModel, current: PlayerStyle) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        ThemedButton(current, playerIcons(current).style, "Player style", { open = true }, 44.dp)
-        DropdownMenu(open, { open = false }) {
-            PlayerStyle.entries.forEach { style ->
-                DropdownMenuItem(
-                    text = { Text(playerStyleName(style)) },
-                    onClick = {
-                        model.store.edit { it.copy(playerStyle = style) }
-                        open = false
-                    },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun playerStyleName(style: PlayerStyle): String = when (style) {
-    PlayerStyle.GLASS -> "Glass"
-    PlayerStyle.VINYL -> "Vinyl"
-    PlayerStyle.CASSETTE -> "Cassette"
-    PlayerStyle.IMMERSIVE -> "Immersive"
-    PlayerStyle.CIRCLE -> "Circle"
-    PlayerStyle.MINIMAL -> "Minimal"
-}
 
 /** Degrees that keep advancing while something plays. Read it only while drawing. */
 @Composable

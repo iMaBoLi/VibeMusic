@@ -20,7 +20,9 @@ enum class SortBy { TITLE, ARTIST, ALBUM, DATE, DURATION }
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 enum class Palette { AURORA, OCEAN, SUNSET, FOREST, ROSE, GOLD, GRAPE, MONO, DYNAMIC, ARTWORK }
 enum class AppStyle { GLASS, SOLID, NEON, SOFT, MINIMAL }
-enum class PlayerStyle { GLASS, VINYL, CASSETTE, IMMERSIVE, CIRCLE, MINIMAL }
+enum class PlayerStyle {
+    GLASS, VINYL, CASSETTE, IMMERSIVE, CIRCLE, MINIMAL, AURORA, SYNTHWAVE, OCEAN, SAKURA, ROYAL, MATRIX,
+}
 enum class VisualizerStyle { BARS, WAVE, RADIAL }
 
 data class Settings(

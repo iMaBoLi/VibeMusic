@@ -123,12 +123,38 @@ fun playerIcons(style: PlayerStyle): PlayerIcons = when (style) {
         Icons.Filled.Bookmark, Icons.Outlined.BookmarkBorder, Icons.Outlined.PostAdd,
         Icons.Outlined.Notes, Icons.Outlined.Reorder, Icons.Outlined.Snooze, Icons.Outlined.AvTimer,
     )
+    PlayerStyle.AURORA -> playerIcons(PlayerStyle.GLASS).copy(
+        style = Icons.Rounded.AutoAwesome, liked = Icons.Rounded.Star, notLiked = Icons.Rounded.StarOutline,
+        lyrics = Icons.Rounded.MusicNote, sleep = Icons.Rounded.NightsStay,
+    )
+    PlayerStyle.SYNTHWAVE -> playerIcons(PlayerStyle.VINYL).copy(
+        style = Icons.Filled.WbTwilight, previous = Icons.Filled.FastRewind, next = Icons.Filled.FastForward,
+        shuffle = Icons.Filled.Shuffle, repeat = Icons.Filled.Repeat,
+        liked = Icons.Filled.Whatshot, notLiked = Icons.Outlined.Whatshot,
+        lyrics = Icons.Filled.Mic, queue = Icons.Filled.QueueMusic,
+    )
+    PlayerStyle.OCEAN -> playerIcons(PlayerStyle.GLASS).copy(
+        style = Icons.Rounded.Waves, liked = Icons.Rounded.WaterDrop, notLiked = Icons.Outlined.WaterDrop,
+        repeat = Icons.Rounded.Autorenew,
+    )
+    PlayerStyle.SAKURA -> playerIcons(PlayerStyle.GLASS).copy(
+        style = Icons.Rounded.Spa, liked = Icons.Rounded.LocalFlorist, notLiked = Icons.Outlined.LocalFlorist,
+        previous = Icons.Rounded.FastRewind, next = Icons.Rounded.FastForward,
+    )
+    PlayerStyle.ROYAL -> playerIcons(PlayerStyle.IMMERSIVE).copy(
+        close = Icons.Outlined.KeyboardArrowDown, style = Icons.Outlined.Diamond,
+        play = Icons.Outlined.PlayArrow, pause = Icons.Outlined.Pause,
+        liked = Icons.Filled.Diamond, notLiked = Icons.Outlined.Diamond,
+    )
+    PlayerStyle.MATRIX -> playerIcons(PlayerStyle.CASSETTE).copy(
+        close = Icons.Sharp.KeyboardArrowDown, style = Icons.Sharp.Terminal,
+        previous = Icons.Sharp.SkipPrevious, next = Icons.Sharp.SkipNext,
+        liked = Icons.Sharp.Favorite, notLiked = Icons.Sharp.FavoriteBorder, lyrics = Icons.Sharp.Code,
+    )
 }
 
 /** Each player theme brings its own colours; GLASS follows the app palette. */
-@Composable
-fun PlayerColors(style: PlayerStyle, content: @Composable () -> Unit) {
-    val base = MaterialTheme.colorScheme
+fun playerScheme(style: PlayerStyle, base: ColorScheme, appDark: Boolean): ColorScheme {
     fun dark(primary: Color, onPrimary: Color, tertiary: Color, bg: Color, ink: Color, variant: Color): ColorScheme =
         base.copy(
             primary = primary, onPrimary = onPrimary, secondary = tertiary, tertiary = tertiary,
@@ -136,16 +162,27 @@ fun PlayerColors(style: PlayerStyle, content: @Composable () -> Unit) {
             surfaceVariant = variant, onSurfaceVariant = ink.copy(alpha = 0.7f),
             surfaceContainer = variant, surfaceContainerHigh = variant, surfaceContainerHighest = variant,
         )
-    val colors = when (style) {
+    return when (style) {
         PlayerStyle.GLASS -> base
         PlayerStyle.VINYL -> dark(Color(0xFFD9A441), Color(0xFF231507), Color(0xFFB5652B), Color(0xFF1C120C), Color(0xFFF5E6CC), Color(0xFF3A2618))
         PlayerStyle.CASSETTE -> dark(Color(0xFFD9481C), Color.White, Color(0xFF1F7A78), Color(0xFFEFE3C6), Color(0xFF2B211A), Color(0xFFD8C7A0))
         PlayerStyle.IMMERSIVE -> dark(Color.White, Color.Black, Color(0xFFBBBBBB), Color.Black, Color.White, Color(0xFF333333))
         PlayerStyle.CIRCLE -> dark(Color(0xFF00F0FF), Color(0xFF001A1C), Color(0xFFFF2BD6), Color(0xFF07061A), Color(0xFFE8F7FF), Color(0xFF1B1840))
         PlayerStyle.MINIMAL ->
-            if (LocalVibe.current.dark) dark(Color.White, Color.Black, Color.Gray, Color(0xFF0B0B0B), Color.White, Color(0xFF262626))
+            if (appDark) dark(Color.White, Color.Black, Color.Gray, Color(0xFF0B0B0B), Color.White, Color(0xFF262626))
             else dark(Color.Black, Color.White, Color.Gray, Color(0xFFF7F6F2), Color.Black, Color(0xFFE2E0DA))
+        PlayerStyle.AURORA -> dark(Color(0xFF5EF2B5), Color(0xFF04231A), Color(0xFF9B7BFF), Color(0xFF050B18), Color(0xFFE6FFF6), Color(0xFF12233A))
+        PlayerStyle.SYNTHWAVE -> dark(Color(0xFFFF8A4C), Color(0xFF2A0B00), Color(0xFFFF3D9A), Color(0xFF1A0B2E), Color(0xFFFFEDE4), Color(0xFF341850))
+        PlayerStyle.OCEAN -> dark(Color(0xFF4DE0EE), Color(0xFF00252B), Color(0xFF3D8BFF), Color(0xFF032438), Color(0xFFE3F8FF), Color(0xFF0B3C58))
+        PlayerStyle.SAKURA -> dark(Color(0xFFCF4672), Color.White, Color(0xFF6F9A62), Color(0xFFFFF0F4), Color(0xFF4A2431), Color(0xFFFAD6E0))
+        PlayerStyle.ROYAL -> dark(Color(0xFFD4AF37), Color(0xFF1A1400), Color(0xFFF3E2A0), Color(0xFF0C0B09), Color(0xFFF6EFD9), Color(0xFF1F1C14))
+        PlayerStyle.MATRIX -> dark(Color(0xFF39FF6A), Color(0xFF00230A), Color(0xFF12A83E), Color(0xFF010602), Color(0xFFC8FFD4), Color(0xFF0A1F0F))
     }
+}
+
+@Composable
+fun PlayerColors(style: PlayerStyle, content: @Composable () -> Unit) {
+    val colors = playerScheme(style, MaterialTheme.colorScheme, LocalVibe.current.dark)
     MaterialTheme(colors, MaterialTheme.shapes, MaterialTheme.typography) {
         androidx.compose.runtime.CompositionLocalProvider(
             androidx.compose.material3.LocalContentColor provides colors.onBackground,
@@ -155,6 +192,11 @@ fun PlayerColors(style: PlayerStyle, content: @Composable () -> Unit) {
 }
 
 private fun buttonShape(style: PlayerStyle): Shape = when (style) {
+    PlayerStyle.AURORA, PlayerStyle.SYNTHWAVE -> CircleShape
+    PlayerStyle.OCEAN -> RoundedCornerShape(50, 50, 18, 50)
+    PlayerStyle.SAKURA -> RoundedCornerShape(50, 18, 50, 18)
+    PlayerStyle.ROYAL -> CutCornerShape(28)
+    PlayerStyle.MATRIX -> RoundedCornerShape(2.dp)
     PlayerStyle.GLASS -> RoundedCornerShape(40)
     PlayerStyle.VINYL, PlayerStyle.IMMERSIVE -> CircleShape
     PlayerStyle.CASSETTE -> RoundedCornerShape(6.dp)
@@ -201,6 +243,9 @@ fun ThemedButton(
         style == PlayerStyle.CASSETTE -> if (primary) c.primary else c.surfaceVariant
         style == PlayerStyle.MINIMAL -> if (primary) c.primary else Color.Transparent
         primary -> c.primary
+        style == PlayerStyle.AURORA || style == PlayerStyle.OCEAN || style == PlayerStyle.SAKURA ->
+            c.primary.copy(alpha = if (active) 0.24f else 0.1f)
+        (style == PlayerStyle.SYNTHWAVE || style == PlayerStyle.MATRIX) && active -> c.primary.copy(alpha = 0.18f)
         style == PlayerStyle.GLASS -> c.onBackground.copy(alpha = if (active) 0.2f else 0.07f)
         style == PlayerStyle.CIRCLE && active -> c.primary.copy(alpha = 0.18f)
         else -> Color.Transparent
@@ -216,6 +261,10 @@ fun ThemedButton(
         PlayerStyle.VINYL -> Modifier.border(if (primary) 3.dp else 1.dp, c.primary.copy(alpha = if (active || primary) 1f else 0.3f), shape)
         PlayerStyle.CASSETTE -> Modifier.border(1.5.dp, c.onBackground, shape)
         PlayerStyle.CIRCLE -> Modifier.border(1.5.dp, Brush.linearGradient(listOf(c.primary, c.tertiary)), shape)
+        PlayerStyle.SYNTHWAVE -> Modifier.border(2.dp, c.tertiary.copy(alpha = if (active || primary) 1f else 0.45f), shape)
+        PlayerStyle.ROYAL -> Modifier.border(1.dp, c.primary.copy(alpha = if (active || primary) 1f else 0.45f), shape)
+        PlayerStyle.MATRIX -> Modifier.border(1.dp, c.primary.copy(alpha = if (active || primary) 1f else 0.35f), shape)
+        PlayerStyle.AURORA -> Modifier.border(1.dp, Brush.linearGradient(listOf(c.primary.copy(alpha = 0.6f), c.tertiary.copy(alpha = 0.6f))), shape)
         else -> Modifier
     }
     Box(
@@ -235,6 +284,24 @@ fun ThemedButton(
                         val at = center + Offset(cos(a).toFloat(), sin(a).toFloat()) * (r * (0.8f + t))
                         drawCircle(if (i % 2 == 0) c.primary else c.tertiary, 4.dp.toPx() * (1f - t), at)
                     }
+                    PlayerStyle.AURORA -> {
+                        drawCircle(c.primary.copy(alpha = 1f - t), r * (1f + 0.7f * t), style = Stroke(3.dp.toPx()))
+                        drawCircle(c.tertiary.copy(alpha = 1f - t), r * (1f + 1.2f * t), style = Stroke(2.dp.toPx()))
+                    }
+                    PlayerStyle.OCEAN -> for (i in 0..2) {
+                        val f = (t * 1.5f - i * 0.25f).coerceIn(0f, 1f)
+                        if (f > 0f) drawCircle(c.primary.copy(alpha = 1f - f), r * (1f + f), style = Stroke(1.5.dp.toPx()))
+                    }
+                    PlayerStyle.SYNTHWAVE -> for (i in 0 until 8) {
+                        val a = 2 * PI * i / 8
+                        val dir = Offset(cos(a).toFloat(), sin(a).toFloat())
+                        drawLine(c.tertiary.copy(alpha = 1f - t), center + dir * (r * (1f + t * 0.6f)), center + dir * (r * (1.3f + t * 0.8f)), 3.dp.toPx(), StrokeCap.Round)
+                    }
+                    PlayerStyle.SAKURA, PlayerStyle.ROYAL -> for (i in 0 until 6) {
+                        val a = 2 * PI * i / 6 + t * 1.5f
+                        val at = center + Offset(cos(a).toFloat(), sin(a).toFloat()) * (r * (0.9f + 0.8f * t))
+                        drawCircle(c.primary.copy(alpha = 1f - t), (if (style == PlayerStyle.SAKURA) 5.dp else 2.5.dp).toPx() * (1f - t * 0.5f), at)
+                    }
                     else -> Unit
                 }
             }
@@ -249,6 +316,13 @@ fun ThemedButton(
                     PlayerStyle.IMMERSIVE -> { scaleX *= 1f + 0.3f * wave; scaleY *= 1f + 0.3f * wave }
                     PlayerStyle.CIRCLE -> rotationZ = 90f * wave
                     PlayerStyle.MINIMAL -> { rotationY = 360f * t; cameraDistance = 12f * density }
+                    PlayerStyle.AURORA -> { scaleX *= 1f - 0.15f * wave; scaleY *= 1f - 0.15f * wave }
+                    PlayerStyle.SYNTHWAVE -> translationY = -10.dp.toPx() * wave
+                    PlayerStyle.OCEAN -> translationY = 6.dp.toPx() * sin(t * 4 * PI).toFloat() * (1f - t)
+                    PlayerStyle.SAKURA -> rotationZ = 22f * sin(t * 4 * PI).toFloat() * (1f - t)
+                    PlayerStyle.ROYAL -> { rotationX = 360f * t; cameraDistance = 12f * density }
+                    // A short glitch shake.
+                    PlayerStyle.MATRIX -> translationX = 5.dp.toPx() * sin(t * 12 * PI).toFloat() * (1f - t)
                     PlayerStyle.CASSETTE -> Unit
                 }
             }
@@ -352,6 +426,57 @@ fun ThemedSeekTrack(style: PlayerStyle, fraction: Float, onDrag: (Float) -> Unit
                 drawLine(rest, Offset(0f, mid), Offset(w, mid), 1.dp.toPx())
                 drawLine(c.primary, Offset(0f, mid), Offset(x, mid), 2.dp.toPx())
                 drawLine(c.primary, Offset(x, mid - 9.dp.toPx()), Offset(x, mid + 9.dp.toPx()), 2.dp.toPx())
+            }
+            PlayerStyle.AURORA, PlayerStyle.SYNTHWAVE -> {
+                val thick = if (style == PlayerStyle.AURORA) 6.dp else 12.dp
+                line(rest, w, thick)
+                if (x > 0) drawLine(
+                    Brush.horizontalGradient(listOf(c.tertiary, c.primary), 0f, x.coerceAtLeast(1f)),
+                    Offset(0f, mid), Offset(x, mid), thick.toPx(), StrokeCap.Round,
+                )
+                drawCircle(c.primary.copy(alpha = 0.3f), 14.dp.toPx(), Offset(x, mid))
+                drawCircle(Color.White, 7.dp.toPx(), Offset(x, mid))
+            }
+            PlayerStyle.OCEAN -> {
+                // The played part is water, the rest is flat.
+                val path = Path().apply {
+                    moveTo(0f, mid)
+                    var at = 0f
+                    while (at <= x) {
+                        lineTo(at, mid + sin((x - at) / 14.dp.toPx()) * 5.dp.toPx())
+                        at += 3f
+                    }
+                }
+                drawLine(rest, Offset(x, mid), Offset(w, mid), 4.dp.toPx(), StrokeCap.Round)
+                drawPath(path, c.primary, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round))
+                drawCircle(c.primary, 9.dp.toPx(), Offset(x, mid))
+                drawCircle(Color.White, 3.dp.toPx(), Offset(x - 2.dp.toPx(), mid - 2.dp.toPx()))
+            }
+            PlayerStyle.SAKURA -> {
+                val step = w / 40
+                for (i in 0..40) drawCircle(if (i * step <= x) c.primary else rest, 2.5.dp.toPx(), Offset(i * step, mid))
+                for (i in 0 until 5) {
+                    val a = 2 * PI * i / 5 - PI / 2
+                    drawCircle(c.primary, 6.dp.toPx(), Offset(x, mid) + Offset(cos(a).toFloat(), sin(a).toFloat()) * 7.dp.toPx())
+                }
+                drawCircle(Color(0xFFFFD45C), 4.dp.toPx(), Offset(x, mid))
+            }
+            PlayerStyle.ROYAL -> {
+                line(rest, w, 1.dp)
+                line(c.primary, x, 3.dp)
+                val d = 9.dp.toPx()
+                drawPath(
+                    Path().apply { moveTo(x, mid - d); lineTo(x + d, mid); lineTo(x, mid + d); lineTo(x - d, mid); close() },
+                    c.primary,
+                )
+            }
+            PlayerStyle.MATRIX -> {
+                val step = w / 48
+                for (i in 0 until 48) drawRect(
+                    if (i * step < x) c.primary else rest,
+                    Offset(i * step, mid - 6.dp.toPx()), Size(step * 0.5f, 12.dp.toPx()),
+                )
+                drawRect(c.onBackground, Offset(x - 2.dp.toPx(), mid - 11.dp.toPx()), Size(5.dp.toPx(), 22.dp.toPx()))
             }
         }
     }

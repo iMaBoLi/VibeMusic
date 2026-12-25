@@ -116,7 +116,7 @@ fun Dashboard(model: MainViewModel, onClose: () -> Unit) {
                     Section.BACKUP -> Backup(model)
                     Section.ABOUT -> About()
                 }
-                Box(Modifier.size(16.dp))
+                Box(Modifier.size(FloatingPlayerSpace))
             }
         }
     }
@@ -257,7 +257,7 @@ private fun paletteName(p: Palette): String = when (p) {
 @Composable
 private fun PlayerSettings(model: MainViewModel, s: Settings) {
     Card("Player style") {
-        Choices(PlayerStyle.entries, s.playerStyle, { playerStyleName(it) }) { v -> model.store.edit { it.copy(playerStyle = v) } }
+        ThemeGrid(s.playerStyle) { v -> model.store.edit { it.copy(playerStyle = v) } }
     }
     Card("Visualizer") {
         Toggle("Show visualizer", s.visualizer) { v -> model.store.edit { it.copy(visualizer = v) } }

@@ -174,7 +174,7 @@ fun LibraryScreen(
 
         val browsing = hasAccess && !(scanning && all.isEmpty())
         val searchingNow = searching && query.isNotBlank()
-        val tabs = listOf("Songs", "Favorites", "Playlists", "Albums", "Artists", "Folders")
+        val tabs = listOf("🎵 Songs", "❤️ Favorites", "📜 Playlists", "💿 Albums", "🎤 Artists", "📁 Folders")
         AnimatedVisibility(browsing && !searchingNow && group == null) {
             ScrollableTabRow(selectedTabIndex = tab, containerColor = Color.Transparent, edgePadding = 8.dp) {
                 tabs.forEachIndexed { i, name -> Tab(tab == i, { tab = i }, text = { Text(name) }) }
@@ -218,12 +218,6 @@ fun LibraryScreen(
                     4 -> GroupList(songs.groupBy { it.artist }, Icons.Rounded.Person, { unknownArtist(it) }) { onGroup(Group.Artist(it)) }
                     else -> GroupList(songs.groupBy { it.folder }, Icons.Rounded.Folder, { it }) { onGroup(Group.Folder(it)) }
                 }
-            }
-            if (browsing && !searching && group == null) {
-                FloatingDashboard(
-                    model, songs, onGroup, onFavorites = { tab = 1 }, onDashboard = onDashboard,
-                    modifier = Modifier.align(Alignment.BottomCenter).appear(200),
-                )
             }
         }
     }
@@ -295,7 +289,7 @@ private fun SongList(
             Empty("Nothing here yet.")
             return@Column
         }
-        LazyColumn(contentPadding = PaddingValues(bottom = 88.dp)) {
+        LazyColumn(contentPadding = PaddingValues(bottom = FloatingPlayerSpace)) {
             item {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Button({ model.player.play(songs, 0) }) {
@@ -391,7 +385,7 @@ private fun GroupList(
 ) {
     val keys = remember(groups) { groups.keys.sortedWith(String.CASE_INSENSITIVE_ORDER) }
     if (keys.isEmpty()) return Empty("Nothing here yet.")
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = 88.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = FloatingPlayerSpace)) {
         items(keys) { key ->
             EntryRow(icon, label(key), "${groups[key]?.size ?: 0} songs") { onOpen(key) }
         }
@@ -401,7 +395,7 @@ private fun GroupList(
 @Composable
 private fun Playlists(model: MainViewModel, user: UserData, onGroup: (Group) -> Unit) {
     var creating by remember { mutableStateOf(false) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = 88.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = FloatingPlayerSpace)) {
         item {
             val smart = "Smart list"
             EntryRow(Icons.Rounded.NewReleases, "Recently added", smart) { onGroup(Group.RecentlyAdded) }

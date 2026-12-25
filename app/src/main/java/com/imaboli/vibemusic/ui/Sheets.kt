@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -62,6 +64,7 @@ import kotlinx.coroutines.delay
 
 sealed interface Sheet {
     data object Queue : Sheet
+    data object Themes : Sheet
     data object Sleep : Sheet
     data object Speed : Sheet
     data object LyricsSheet : Sheet
@@ -119,6 +122,7 @@ fun SheetHost(model: MainViewModel, sheet: Sheet, onDismiss: () -> Unit) {
         Column(Modifier.fillMaxWidth().animateContentSize().appear(80).padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
             when (sheet) {
                 Sheet.Queue -> QueueContent(model)
+                Sheet.Themes -> ThemesContent(model)
                 Sheet.Sleep -> SleepContent()
                 Sheet.Speed -> SpeedControls(model)
                 Sheet.LyricsSheet -> LyricsContent(model)
@@ -162,6 +166,15 @@ private fun QueueContent(model: MainViewModel) {
                 IconButton({ model.player.remove(i) }) { Icon(Icons.Rounded.Close, "Remove") }
             }
         }
+    }
+}
+
+@Composable
+private fun ThemesContent(model: MainViewModel) {
+    val settings by model.store.settings.collectAsState()
+    Title("🎨 Player theme")
+    Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+        ThemeGrid(settings.playerStyle) { style -> model.store.edit { it.copy(playerStyle = style) } }
     }
 }
 

@@ -28,7 +28,7 @@ No ads, no account and no internet permission.
 - Equalizer, bass boost, virtualizer and loudness (depending on the device)
 
 ### Player
-- Six styles: Glass, Vinyl, Cassette, Immersive, Circle, Minimal
+- Twelve themes: Glass, Vinyl, Cassette, Immersive, Neon, Minimal, Aurora, Synthwave, Ocean, Sakura, Royal Gold, Matrix, picked from a preview grid
 - Live visualizer in three modes: bars, wave, radial
 - Swipe the cover for previous or next, double tap to jump 10 seconds
 - Lyrics: edit, import LRC files, line-by-line sync and tap to seek
