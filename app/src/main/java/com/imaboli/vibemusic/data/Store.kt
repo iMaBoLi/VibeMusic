@@ -70,6 +70,13 @@ class Store private constructor(context: Context) {
     }
 
     fun addListened(ms: Long) = editUser { it.copy(listenedMs = it.listenedMs + ms) }
+    fun addSearch(query: String) {
+        val text = query.trim()
+        if (text.isEmpty() || !_settings.value.saveSearches) return
+        editUser { it.copy(searches = (listOf(text) + (it.searches - text)).take(10)) }
+    }
+
+    fun clearSearches() = editUser { it.copy(searches = emptyList()) }
     fun resetStats() = editUser { it.copy(playCounts = emptyMap(), recent = emptyList(), listenedMs = 0) }
 
     fun saveQueue(q: SavedQueue) = prefs.edit()

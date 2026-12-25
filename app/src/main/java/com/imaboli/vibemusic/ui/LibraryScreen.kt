@@ -8,6 +8,9 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -34,7 +37,6 @@ import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Delete
@@ -81,7 +83,6 @@ import com.imaboli.vibemusic.MainViewModel
 import com.imaboli.vibemusic.data.Song
 import com.imaboli.vibemusic.data.SortBy
 import com.imaboli.vibemusic.data.UserData
-import com.imaboli.vibemusic.data.search
 import com.imaboli.vibemusic.data.visible
 
 /** A list of tracks opened from one of the tabs. */
@@ -143,28 +144,33 @@ fun LibraryScreen(
         all.visible(settings)
     }
 
+    var scope by rememberSaveable { mutableStateOf(SearchScope.ALL) }
+    fun closeSearch() {
+        model.store.addSearch(query)
+        searching = false
+        query = ""
+    }
+    fun openResult(target: Group) {
+        closeSearch()
+        onGroup(target)
+    }
+    BackHandler(enabled = searching) { closeSearch() }
+
     Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (group != null) {
-                IconButton({ onGroup(null) }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
-            }
-            if (searching) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
-                    singleLine = true,
-                    placeholder = { Text("Search songs, artists, albums") },
-                )
-            } else {
+        if (searching) {
+            SearchField(query, { query = it }, { model.store.addSearch(query) }) { closeSearch() }
+        } else {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 if (group == null) {
+                    Box(Modifier.padding(start = 4.dp)) { TitleEmojiButton(settings) { onSheet(Sheet.TitleEmoji) } }
                     Box(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                         AppTitle(settings.titleStyle, Modifier.clickable { onSheet(Sheet.TitleStyles) })
                     }
                 } else {
+                    IconButton({ onGroup(null) }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
                     Text(
                         group.title(user),
                         Modifier.weight(1f).padding(horizontal = 8.dp),
@@ -172,19 +178,17 @@ fun LibraryScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    IconButton({ searching = true }) { Icon(Icons.Rounded.Search, "Search") }
                 }
+                SortButton(model)
+                IconButton({ onSheet(Sheet.Themes) }) { Icon(Icons.Rounded.Palette, "App theme") }
+                IconButton(onDashboard) { Icon(Icons.Rounded.Settings, "Settings") }
             }
-            IconButton({
-                searching = !searching
-                query = ""
-            }) { Icon(if (searching) Icons.Rounded.Close else Icons.Rounded.Search, "Search") }
-            SortButton(model)
-            IconButton({ onSheet(Sheet.Themes) }) { Icon(Icons.Rounded.Palette, "App theme") }
-            IconButton(onDashboard) { Icon(Icons.Rounded.Settings, "Settings") }
+            if (group == null) SearchPill(songs.size) { searching = true }
         }
 
         val browsing = hasAccess && !(scanning && all.isEmpty())
-        val searchingNow = searching && query.isNotBlank()
+        val searchingNow = searching
         AnimatedVisibility(browsing && !searchingNow && group == null) {
             TabBar(settings, tab) { tab = it }
         }
@@ -209,7 +213,20 @@ fun LibraryScreen(
                         Button(onRequestAccess) { Text("Allow access") }
                     }
                     "loading" -> Empty("Reading your library…") { CircularProgressIndicator() }
-                    "search" -> SongList(model, songs.search(query), onMenu)
+                    "search" -> if (query.isBlank()) {
+                        SearchSuggestions(songs, user, { query = it }, ::openResult, model.store::clearSearches)
+                    } else {
+                        val results = remember(songs, query, scope) { songs.find(query, scope) }
+                        SongList(
+                            model,
+                            results,
+                            onMenu,
+                            query = query,
+                            emptyText = "No songs match “$query” 🔍",
+                            onPlay = { model.store.addSearch(query) },
+                            header = { SearchFilters(query, scope, results, { scope = it }, ::openResult) },
+                        )
+                    }
                     is Group -> SongList(
                         model,
                         shown.songs(songs, user),
@@ -289,6 +306,9 @@ private fun SongList(
     onMenu: (SongMenu) -> Unit,
     playlistId: Long? = null,
     header: @Composable () -> Unit = {},
+    query: String = "",
+    emptyText: String = "Nothing here yet.",
+    onPlay: () -> Unit = {},
 ) {
     val state by model.player.state.collectAsState()
     val settings by model.store.settings.collectAsState()
@@ -296,7 +316,7 @@ private fun SongList(
     Column(Modifier.fillMaxSize()) {
         header()
         if (songs.isEmpty()) {
-            Empty("Nothing here yet.")
+            Empty(emptyText)
             return@Column
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -314,9 +334,13 @@ private fun SongList(
                         song = song,
                         current = state.current?.id == song.id,
                         playing = state.playing,
-                        onClick = { model.player.play(songs, index) },
+                        onClick = {
+                            onPlay()
+                            model.player.play(songs, index)
+                        },
                         onMenu = { onMenu(SongMenu(song, playlistId)) },
                         artwork = settings.listArtwork,
+                        query = query,
                     )
                 }
             }
@@ -355,7 +379,9 @@ private fun SongRow(
     onClick: () -> Unit,
     onMenu: () -> Unit,
     artwork: Boolean,
+    query: String = "",
 ) {
+    val mark = SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.ExtraBold)
     val vibe = LocalVibe.current
     val pad = if (vibe.compact) 4.dp else 8.dp
     Row(
@@ -377,14 +403,14 @@ private fun SongRow(
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(
-                song.title,
+                highlighted(song.title, query, mark),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 color = if (current) MaterialTheme.colorScheme.primary else Color.Unspecified,
                 style = MaterialTheme.typography.titleSmall,
             )
             Text(
-                "${unknownArtist(song.artist)} • ${formatTime(song.duration)}",
+                highlighted("${unknownArtist(song.artist)} • ${formatTime(song.duration)}", query, mark),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodySmall,

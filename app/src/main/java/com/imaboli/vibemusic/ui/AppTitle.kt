@@ -72,7 +72,7 @@ fun AppTitle(style: TitleStyle, modifier: Modifier = Modifier) {
             )
             TitleStyle.OUTLINE -> name(base.copy(brush = moving(), drawStyle = Stroke(3f)))
             TitleStyle.BADGE -> Text(
-                "🎧 $NAME",
+                NAME,
                 Modifier.background(moving(), themeShape(LocalVibe.current.theme, 18)).padding(horizontal = 10.dp, vertical = 4.dp),
                 color = c.onPrimary,
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),

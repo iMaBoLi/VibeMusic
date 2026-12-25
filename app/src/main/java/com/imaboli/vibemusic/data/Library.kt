@@ -66,12 +66,6 @@ fun List<Song>.sortedSongs(by: SortBy, descending: Boolean): List<Song> {
     return sortedWith(if (descending) cmp.reversed() else cmp)
 }
 
-fun List<Song>.search(query: String): List<Song> {
-    val q = normalize(query)
-    if (q.isEmpty()) return this
-    return filter { q in normalize(it.title) || q in normalize(it.artist) || q in normalize(it.album) }
-}
-
 /** Makes Persian search tolerant of Arabic letter variants and half-spaces. */
 fun normalize(text: String): String = text.trim().lowercase()
     .replace('ي', 'ی').replace('ك', 'ک').replace('\u200c', ' ')
