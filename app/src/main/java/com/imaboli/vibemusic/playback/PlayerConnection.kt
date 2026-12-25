@@ -150,6 +150,31 @@ class PlayerConnection(context: Context) {
         if (it.mediaItemCount == 0) play(listOf(song), 0) else it.addMediaItem(song.toMediaItem())
     }
 
+    /**
+     * Stops playback if it is reading track [id], and returns how to carry on:
+     * queue entries get the new title and artist, and the track resumes where it was.
+     */
+    fun release(id: String): (String, String) -> Unit {
+        val c = controller ?: return { _, _ -> }
+        val holding = c.currentMediaItem?.mediaId == id
+        val index = c.currentMediaItemIndex
+        val position = c.currentPosition
+        val playing = c.playWhenReady
+        if (holding) c.stop()
+        return { title, artist ->
+            for (i in 0 until c.mediaItemCount) {
+                val item = c.getMediaItemAt(i)
+                val uri = item.requestMetadata.mediaUri ?: item.localConfiguration?.uri
+                if (item.mediaId == id && uri != null) c.replaceMediaItem(i, mediaItem(id, uri, title, artist))
+            }
+            if (holding) {
+                c.seekTo(index, position)
+                c.playWhenReady = playing
+                c.prepare()
+            }
+        }
+    }
+
     fun release() {
         controller?.removeListener(listener)
         controller = null

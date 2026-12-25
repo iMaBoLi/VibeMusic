@@ -8,6 +8,8 @@ import com.imaboli.vibemusic.data.Library
 import com.imaboli.vibemusic.data.SavedQueue
 import com.imaboli.vibemusic.data.Song
 import com.imaboli.vibemusic.data.Store
+import com.imaboli.vibemusic.data.TagEditor
+import com.imaboli.vibemusic.data.Tags
 import com.imaboli.vibemusic.playback.PlayerConnection
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,6 +50,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 restored = true
                 player.restore(_songs.value, store.savedQueue())
             }
+        }
+    }
+
+    /** Writes the tags into the file, releasing it from the player while doing so. */
+    fun saveTags(song: Song, tags: Tags, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val resume = player.release(song.id)
+            val result = TagEditor.write(getApplication<Application>(), song, tags)
+            _songs.value = Library.scan(getApplication<Application>())
+            val updated = _songs.value.firstOrNull { it.id == song.id }
+            resume(updated?.title ?: song.title, updated?.artist ?: song.artist)
+            onDone(result.isSuccess)
         }
     }
 

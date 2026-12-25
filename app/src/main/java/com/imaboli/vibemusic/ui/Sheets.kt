@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -66,6 +67,7 @@ sealed interface Sheet {
     data object LyricsSheet : Sheet
     data class AddToPlaylist(val songId: String) : Sheet
     data class Details(val song: Song) : Sheet
+    data class EditTags(val song: Song) : Sheet
 }
 
 @Composable
@@ -105,6 +107,7 @@ fun SongMenuSheet(model: MainViewModel, menu: SongMenu, onDismiss: () -> Unit, o
                 done { model.store.removeFromPlaylist(id, song.id) }
             }
         }
+        Action(Icons.Rounded.Edit, "Edit tags") { done { onSheet(Sheet.EditTags(song)) } }
         Action(Icons.Rounded.Share, "Share") { done { shareSong(context, song) } }
         Action(Icons.Rounded.Info, "Details") { done { onSheet(Sheet.Details(song)) } }
     }
@@ -121,6 +124,7 @@ fun SheetHost(model: MainViewModel, sheet: Sheet, onDismiss: () -> Unit) {
                 Sheet.LyricsSheet -> LyricsContent(model)
                 is Sheet.AddToPlaylist -> AddContent(model, sheet.songId, onDismiss)
                 is Sheet.Details -> DetailsContent(sheet.song)
+                is Sheet.EditTags -> TagContent(model, sheet.song, onDismiss)
             }
         }
     }
