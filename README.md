@@ -9,13 +9,13 @@ No ads, no account and no internet permission.
 
 ### Library
 - Scans the music on your device and browses it by song, album, artist and folder
-- Search by title, artist or album
+- Search by title, artist or album, with filters, highlighted matches, recent searches and top artists and albums, styled by the theme
 - Sort by title, artist, album, date added or duration, ascending or descending
 - Hide folders and very short files
 - Favorites and playlists (create, rename, delete)
 - Smart lists: recently added, most played, recently played
-- Floating "Play all" and "Shuffle" buttons over every song list
-- A floating now-playing bar that moves while music plays
+- Floating "Play all" and "Shuffle" buttons, stacked, over every song list
+- A see-through floating now-playing bar that moves while music plays
 - Share a file and view its details
 - Open audio files from other apps
 
@@ -36,7 +36,9 @@ No ads, no account and no internet permission.
 - Lyrics: edit, import LRC files, line-by-line sync and tap to seek
 
 ### Appearance
-- Twelve themes for the whole app, player and widgets: Glass, Vinyl, Cassette, Immersive, Neon, Minimal, Aurora, Synthwave, Ocean, Sakura, Royal Gold, Matrix
+- Eighteen themes for the whole app, player and widgets: Glass, Vinyl, Cassette, Immersive, Neon, Minimal, Aurora, Synthwave, Ocean, Sakura, Royal Gold, Matrix, Sunset, Forest, Ice, Lava, Galaxy, Candy
+- Every theme has its own animated tab emojis
+- A changeable music emoji beside the app name
 - Eight styles for the app name; tap it on the home page to change it
 - Glass theme: ten color palettes, including system colors (Android 12+) and album art colors
 - Glass theme: five app styles: Glass, Solid, Neon, Soft, Minimal
@@ -56,7 +58,10 @@ Widgets take the colors and shape of the chosen theme.
 
 ### Settings
 - Statistics: songs, plays, minutes listened and favorites
-- All settings grouped into sections
+- All settings in one list, with the current value under each section
+- Home page: start tab, tab emojis and names, cover art, play buttons, app name and emoji
+- Floating player opacity, motion and progress line; cover gestures and double-tap jump
+- Resume on start and search history switches; reset all settings
 - Backup and restore of settings, favorites and playlists
 
 ## Permissions

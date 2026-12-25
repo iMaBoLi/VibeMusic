@@ -28,6 +28,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LibraryMusic
@@ -36,6 +38,7 @@ import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,10 +50,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -65,27 +71,27 @@ import com.imaboli.vibemusic.data.VisualizerStyle
 import com.imaboli.vibemusic.playback.AudioEffects
 import kotlin.math.roundToInt
 
-private enum class Section { LOOK, PLAYER, PLAYBACK, EQUALIZER, LIBRARY, BACKUP, ABOUT }
-
-@Composable
-private fun Section.title(): String = when (this) {
-    Section.LOOK -> "Look and theme"
-    Section.PLAYER -> "Player"
-    Section.PLAYBACK -> "Playback"
-    Section.EQUALIZER -> "Equalizer"
-    Section.LIBRARY -> "Library"
-    Section.BACKUP -> "Backup"
-    Section.ABOUT -> "About"
+private enum class Section(val group: String, val title: String, val icon: ImageVector) {
+    LOOK("Appearance", "Theme and look", Icons.Rounded.PaletteIcon),
+    HOME("Appearance", "Home page", Icons.Rounded.Home),
+    PLAYER("Music", "Player", Icons.Rounded.PlayCircle),
+    PLAYBACK("Music", "Playback", Icons.Rounded.Speed),
+    EQUALIZER("Music", "Equalizer and effects", Icons.Rounded.Equalizer),
+    LIBRARY("Data", "Library and search", Icons.Rounded.LibraryMusic),
+    BACKUP("Data", "Backup and reset", Icons.Rounded.Backup),
+    ABOUT("Data", "About", Icons.Rounded.Info),
 }
 
-private fun Section.icon(): ImageVector = when (this) {
-    Section.LOOK -> Icons.Rounded.PaletteIcon
-    Section.PLAYER -> Icons.Rounded.PlayCircle
-    Section.PLAYBACK -> Icons.Rounded.Speed
-    Section.EQUALIZER -> Icons.Rounded.Equalizer
-    Section.LIBRARY -> Icons.Rounded.LibraryMusic
-    Section.BACKUP -> Icons.Rounded.Backup
-    Section.ABOUT -> Icons.Rounded.Info
+/** What the list shows under each section, so current values are visible without opening it. */
+private fun Section.summary(s: Settings): String = when (this) {
+    Section.LOOK -> "${playerStyleName(s.playerStyle)} theme, text ${(s.fontScale * 100).roundToInt()}%"
+    Section.HOME -> "Opens on ${TabNames[s.startTab]}, app name and emoji"
+    Section.PLAYER -> "Floating bar, visualizer, gestures"
+    Section.PLAYBACK -> english("Speed %.2fx", s.speed) + if (s.rememberQueue) ", resumes queue" else ""
+    Section.EQUALIZER -> if (s.eqEnabled) "On" else "Off"
+    Section.LIBRARY -> "Hidden folders: ${s.hiddenFolders.size}, rescan"
+    Section.BACKUP -> "Save, restore, reset"
+    Section.ABOUT -> "Version and app info"
 }
 
 @Composable
@@ -99,7 +105,7 @@ fun Dashboard(model: MainViewModel, onClose: () -> Unit) {
             IconButton({ if (section != null) section = null else onClose() }) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
             }
-            Text(section?.title() ?: "Dashboard", style = MaterialTheme.typography.headlineSmall)
+            Text(section?.title ?: "Settings", style = MaterialTheme.typography.headlineSmall)
         }
         AnimatedContent(section, transitionSpec = { pageTransition(targetState != null) }, label = "section") { shown ->
             Column(
@@ -107,8 +113,9 @@ fun Dashboard(model: MainViewModel, onClose: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 when (shown) {
-                    null -> Overview(model) { section = it }
+                    null -> Overview(model, settings) { section = it }
                     Section.LOOK -> Look(model, settings)
+                    Section.HOME -> HomeSettings(model, settings)
                     Section.PLAYER -> PlayerSettings(model, settings)
                     Section.PLAYBACK -> Playback(model, settings)
                     Section.EQUALIZER -> EqualizerSettings(model, settings)
@@ -123,7 +130,7 @@ fun Dashboard(model: MainViewModel, onClose: () -> Unit) {
 }
 
 @Composable
-private fun Overview(model: MainViewModel, onOpen: (Section) -> Unit) {
+private fun Overview(model: MainViewModel, settings: Settings, onOpen: (Section) -> Unit) {
     val songs by model.songs.collectAsState()
     val user by model.store.user.collectAsState()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -132,19 +139,35 @@ private fun Overview(model: MainViewModel, onOpen: (Section) -> Unit) {
         Stat("${user.listenedMs / 60_000}", "Minutes", Modifier.weight(1f))
         Stat("${user.favorites.size}", "Liked", Modifier.weight(1f))
     }
-    Section.entries.chunked(2).forEach { row ->
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            row.forEach { s ->
-                Column(
-                    Modifier.weight(1f).appear(s.ordinal * 50).vibeSurface().clickable { onOpen(s) }.padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Icon(s.icon(), null, Modifier.size(34.dp), tint = MaterialTheme.colorScheme.primary)
-                    Text(s.title())
-                }
+    Section.entries.groupBy { it.group }.forEach { (group, sections) ->
+        Text(group, Modifier.padding(start = 4.dp, top = 4.dp), color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.labelLarge)
+        Column(Modifier.fillMaxWidth().appear(sections.first().ordinal * 40).vibeSurface()) {
+            sections.forEachIndexed { i, s ->
+                if (i > 0) HorizontalDivider(Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                SectionRow(s, s.summary(settings)) { onOpen(s) }
             }
-            if (row.size == 1) Box(Modifier.weight(1f))
         }
+    }
+}
+
+@Composable
+private fun SectionRow(section: Section, summary: String, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(40.dp).clip(buttonShape(LocalVibe.current.theme)).background(c.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) { Icon(section.icon, null, Modifier.size(22.dp), tint = c.primary) }
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            Text(section.title, style = MaterialTheme.typography.titleSmall)
+            Text(summary, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1,
+                overflow = TextOverflow.Ellipsis)
+        }
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = c.onSurfaceVariant)
     }
 }
 
@@ -174,9 +197,14 @@ private fun <T> Choices(options: List<T>, selected: T, label: @Composable (T) ->
 }
 
 @Composable
-private fun Toggle(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun Toggle(title: String, checked: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, Modifier.weight(1f))
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title)
+            if (hint != null) {
+                Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         Switch(checked, onChange)
     }
 }
@@ -241,7 +269,6 @@ private fun Look(model: MainViewModel, s: Settings) {
         Range("Text size", s.fontScale, 0.85f..1.3f, "${(s.fontScale * 100).roundToInt()}%") { v ->
             edit { it.copy(fontScale = v) }
         }
-        Toggle("Compact list", s.compactList) { v -> edit { it.copy(compactList = v) } }
     }
 }
 
@@ -260,19 +287,51 @@ private fun paletteName(p: Palette): String = when (p) {
 }
 
 @Composable
+private fun HomeSettings(model: MainViewModel, s: Settings) {
+    fun edit(change: (Settings) -> Settings) = model.store.edit(change)
+    Card("Tabs") {
+        Text("Open the app on", style = MaterialTheme.typography.bodySmall)
+        Choices(TabNames.indices.toList(), s.startTab, { TabNames[it] }) { v -> edit { it.copy(startTab = v) } }
+        Toggle("Tab emojis", s.tabEmojis) { v -> edit { it.copy(tabEmojis = v) } }
+        Toggle("Tab names", s.tabNames, "The chosen tab always shows its name") { v -> edit { it.copy(tabNames = v) } }
+    }
+    Card("Song list") {
+        Toggle("Cover art", s.listArtwork) { v -> edit { it.copy(listArtwork = v) } }
+        Toggle("Compact list", s.compactList) { v -> edit { it.copy(compactList = v) } }
+        Toggle("Play all and Shuffle buttons", s.playButtons) { v -> edit { it.copy(playButtons = v) } }
+    }
+    Card("App name") { TitleStylesContent(model) }
+    Card("Emoji beside the name") { TitleEmojiContent(model) }
+}
+
+@Composable
 private fun PlayerSettings(model: MainViewModel, s: Settings) {
+    fun edit(change: (Settings) -> Settings) = model.store.edit(change)
+    Card("Floating player") {
+        Range("Opacity", s.playerOpacity, 0.3f..1f, "${(s.playerOpacity * 100).roundToInt()}%") { v ->
+            edit { it.copy(playerOpacity = v) }
+        }
+        Toggle("Motion while playing", s.playerMotion) { v -> edit { it.copy(playerMotion = v) } }
+        Toggle("Progress line", s.miniProgress) { v -> edit { it.copy(miniProgress = v) } }
+    }
+    Card("Gestures") {
+        Toggle("Swipe the cover", s.swipeGestures, "Previous or next song") { v -> edit { it.copy(swipeGestures = v) } }
+        Range("Double-tap jump", s.doubleTapSeconds.toFloat(), 5f..30f, "${s.doubleTapSeconds} sec") { v ->
+            edit { it.copy(doubleTapSeconds = v.roundToInt()) }
+        }
+    }
     Card("Visualizer") {
-        Toggle("Show visualizer", s.visualizer) { v -> model.store.edit { it.copy(visualizer = v) } }
+        Toggle("Show visualizer", s.visualizer) { v -> edit { it.copy(visualizer = v) } }
         Choices(VisualizerStyle.entries, s.visualizerStyle, {
             when (it) {
                 VisualizerStyle.BARS -> "Bars"
                 VisualizerStyle.WAVE -> "Wave"
                 VisualizerStyle.RADIAL -> "Radial"
             }
-        }) { v -> model.store.edit { it.copy(visualizerStyle = v) } }
+        }) { v -> edit { it.copy(visualizerStyle = v) } }
     }
     Card("Screen") {
-        Toggle("Keep screen on", s.keepScreenOn) { v -> model.store.edit { it.copy(keepScreenOn = v) } }
+        Toggle("Keep screen on", s.keepScreenOn) { v -> edit { it.copy(keepScreenOn = v) } }
     }
 }
 
@@ -292,6 +351,9 @@ fun SpeedControls(model: MainViewModel) {
 private fun Playback(model: MainViewModel, s: Settings) {
     Card("Speed and pitch") { SpeedControls(model) }
     Card("Behavior") {
+        Toggle("Resume where you left off", s.rememberQueue, "Restores the queue when the app starts") { v ->
+            model.store.edit { it.copy(rememberQueue = v) }
+        }
         Toggle("Skip silence", s.skipSilence) { v -> model.store.edit { it.copy(skipSilence = v) } }
         Toggle("Pause when headphones unplug", s.pauseOnUnplug) { v ->
             model.store.edit { it.copy(pauseOnUnplug = v) }
@@ -354,6 +416,13 @@ private fun LibrarySettings(model: MainViewModel, s: Settings) {
         }
         Button({ model.scan() }) { Text("Rescan library") }
     }
+    Card("Search") {
+        Toggle("Save recent searches", s.saveSearches) { v ->
+            model.store.edit { it.copy(saveSearches = v) }
+            if (!v) model.store.clearSearches()
+        }
+        OutlinedButton({ model.store.clearSearches() }) { Text("Clear search history") }
+    }
     Card("Folders") {
         songs.map { it.folder }.distinct().sorted().forEach { folder ->
             Toggle(folder, folder !in s.hiddenFolders) { show ->
@@ -393,6 +462,17 @@ private fun Backup(model: MainViewModel) {
             model.store.resetStats()
             toast(true)
         }) { Text("Reset listening statistics") }
+    }
+    Card("Settings") {
+        // Two taps, so one stray touch does not wipe every setting.
+        var armed by remember { mutableStateOf(false) }
+        OutlinedButton({
+            if (armed) {
+                model.store.edit { Settings() }
+                toast(true)
+            }
+            armed = !armed
+        }) { Text(if (armed) "Tap again to reset" else "Reset all settings") }
     }
 }
 
