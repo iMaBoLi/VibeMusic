@@ -91,7 +91,7 @@ private fun Section.summary(s: Settings): String = when (this) {
     Section.EQUALIZER -> if (s.eqEnabled) "On" else "Off"
     Section.LIBRARY -> "Hidden folders: ${s.hiddenFolders.size}, rescan"
     Section.BACKUP -> "Save, restore, reset"
-    Section.ABOUT -> "Version and app info"
+    Section.ABOUT -> "Version, developer and links"
 }
 
 @Composable
@@ -113,7 +113,7 @@ fun Dashboard(model: MainViewModel, onClose: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 when (shown) {
-                    null -> Overview(model, settings) { section = it }
+                    null -> Overview(settings) { section = it }
                     Section.LOOK -> Look(model, settings)
                     Section.HOME -> HomeSettings(model, settings)
                     Section.PLAYER -> PlayerSettings(model, settings)
@@ -130,15 +130,7 @@ fun Dashboard(model: MainViewModel, onClose: () -> Unit) {
 }
 
 @Composable
-private fun Overview(model: MainViewModel, settings: Settings, onOpen: (Section) -> Unit) {
-    val songs by model.songs.collectAsState()
-    val user by model.store.user.collectAsState()
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Stat("${songs.size}", "Songs", Modifier.weight(1f))
-        Stat("${user.playCounts.values.sum()}", "Plays", Modifier.weight(1f))
-        Stat("${user.listenedMs / 60_000}", "Minutes", Modifier.weight(1f))
-        Stat("${user.favorites.size}", "Liked", Modifier.weight(1f))
-    }
+private fun Overview(settings: Settings, onOpen: (Section) -> Unit) {
     Section.entries.groupBy { it.group }.forEach { (group, sections) ->
         Text(group, Modifier.padding(start = 4.dp, top = 4.dp), color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.labelLarge)
@@ -168,14 +160,6 @@ private fun SectionRow(section: Section, summary: String, onClick: () -> Unit) {
                 overflow = TextOverflow.Ellipsis)
         }
         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = c.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun Stat(value: String, label: String, modifier: Modifier) {
-    Column(modifier.vibeSurface().padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-        Text(label, style = MaterialTheme.typography.labelSmall)
     }
 }
 
@@ -470,15 +454,5 @@ private fun Backup(model: MainViewModel) {
             }
             armed = !armed
         }) { Text(if (armed) "Tap again to reset" else "Reset all settings") }
-    }
-}
-
-@Composable
-private fun About() {
-    val context = LocalContext.current
-    val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
-    Card("Vibe Music") {
-        Text("Version $version")
-        Text("Offline music player with no ads and no internet access.")
     }
 }

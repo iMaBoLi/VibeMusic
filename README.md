@@ -3,7 +3,7 @@
 An offline music player for Android, built with Kotlin, Jetpack Compose and Media3.
 No ads, no account and no internet permission.
 
-**Version:** 1.0.0 (versionCode 7) · **Minimum Android:** 6.0 (API 23) · **Application ID:** `com.imaboli.vibemusic`
+**Version:** 1.1.0 (versionCode 8) · **Minimum Android:** 6.0 (API 23) · **Application ID:** `com.imaboli.vibemusic`
 
 ## Features
 
@@ -78,7 +78,7 @@ Requires JDK 17, Android SDK 35 and Gradle 8.9.
 gradle assembleRelease
 ```
 
-Output: `app/build/outputs/apk/release/VibeMusic-v1.0.0-release.apk`
+Output: `app/build/outputs/apk/release/VibeMusic-v1.1.0-release.apk`
 
 ### Release signing
 Without your own key, the APK is signed with the debug key. That key differs between machines, so a new build will not install over an older one.
@@ -96,7 +96,7 @@ On GitHub, add these secrets: `KEYSTORE_BASE64` (the output of `base64 -w0 vibe.
 1. Raise `versionCode` and `versionName` in `app/build.gradle.kts`.
 2. Create and push a tag:
    ```bash
-   git tag v1.0.0 && git push origin v1.0.0
+   git tag v1.1.0 && git push origin v1.1.0
    ```
    GitHub Actions builds the APK and publishes it under Releases.
 
