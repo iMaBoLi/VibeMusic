@@ -308,9 +308,6 @@ private fun HomeSettings(model: MainViewModel, s: Settings) {
 private fun PlayerSettings(model: MainViewModel, s: Settings) {
     fun edit(change: (Settings) -> Settings) = model.store.edit(change)
     Card("Floating player") {
-        Range("Opacity", s.playerOpacity, 0.3f..1f, "${(s.playerOpacity * 100).roundToInt()}%") { v ->
-            edit { it.copy(playerOpacity = v) }
-        }
         Toggle("Motion while playing", s.playerMotion) { v -> edit { it.copy(playerMotion = v) } }
         Toggle("Progress line", s.miniProgress) { v -> edit { it.copy(miniProgress = v) } }
     }

@@ -142,8 +142,8 @@ fun MiniPlayer(model: MainViewModel, onOpen: () -> Unit) {
                 scaleY = scaleX
             }
             .clip(shape)
-            // See-through, so the songs scrolling behind it stay in view. A shadow would show through it.
-            .background(c.primaryContainer.copy(alpha = 0.6f).compositeOver(c.surfaceContainerHigh).copy(alpha = settings.playerOpacity))
+            // Solid, so nothing behind it shows through.
+            .background(c.primaryContainer.copy(alpha = 0.6f).compositeOver(c.surfaceContainerHigh.compositeOver(c.background)).copy(alpha = 1f))
             .drawWithContent {
                 drawContent()
                 val x = sweep * size.width * 2

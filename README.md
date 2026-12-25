@@ -15,7 +15,7 @@ No ads, no account and no internet permission.
 - Favorites and playlists (create, rename, delete)
 - Smart lists: recently added, most played, recently played
 - Floating "Play all" and "Shuffle" buttons, stacked, over every song list
-- A see-through floating now-playing bar that moves while music plays
+- A solid floating now-playing bar that moves while music plays
 - Share a file and view its details
 - Open audio files from other apps
 
@@ -39,7 +39,7 @@ No ads, no account and no internet permission.
 - Eighteen themes for the whole app, player and widgets: Glass, Vinyl, Cassette, Immersive, Neon, Minimal, Aurora, Synthwave, Ocean, Sakura, Royal Gold, Matrix, Sunset, Forest, Ice, Lava, Galaxy, Candy
 - Every theme has its own animated tab emojis
 - A changeable music emoji beside the app name
-- Eight styles for the app name; tap it on the home page to change it
+- Seventeen styles for the app name, centred on the home page; tap it to change it
 - Glass theme: ten color palettes, including system colors (Android 12+) and album art colors
 - Glass theme: five app styles: Glass, Solid, Neon, Soft, Minimal
 - Light, dark, system and pure black AMOLED modes
@@ -60,7 +60,7 @@ Widgets take the colors and shape of the chosen theme.
 - Statistics: songs, plays, minutes listened and favorites
 - All settings in one list, with the current value under each section
 - Home page: start tab, tab emojis and names, cover art, play buttons, app name and emoji
-- Floating player opacity, motion and progress line; cover gestures and double-tap jump
+- Floating player motion and progress line; cover gestures and double-tap jump
 - Resume on start and search history switches; reset all settings
 - Backup and restore of settings, favorites and playlists
 

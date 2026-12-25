@@ -165,10 +165,8 @@ fun LibraryScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (group == null) {
-                    Box(Modifier.padding(start = 4.dp)) { TitleEmojiButton(settings) { onSheet(Sheet.TitleEmoji) } }
-                    Box(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                        AppTitle(settings.titleStyle, Modifier.clickable { onSheet(Sheet.TitleStyles) })
-                    }
+                    // The name has its own row, so the buttons sit alone at the end of this one.
+                    Spacer(Modifier.weight(1f))
                 } else {
                     IconButton({ onGroup(null) }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
                     Text(
@@ -183,6 +181,16 @@ fun LibraryScreen(
                 SortButton(model)
                 IconButton({ onSheet(Sheet.Themes) }) { Icon(Icons.Rounded.Palette, "App theme") }
                 IconButton(onDashboard) { Icon(Icons.Rounded.Settings, "Settings") }
+            }
+            if (group == null) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TitleEmojiButton(settings) { onSheet(Sheet.TitleEmoji) }
+                    AppTitle(settings.titleStyle, Modifier.padding(start = 10.dp).clickable { onSheet(Sheet.TitleStyles) })
+                }
             }
             if (group == null) SearchPill(songs.size) { searching = true }
         }
