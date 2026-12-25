@@ -2,6 +2,26 @@
 
 package com.imaboli.vibemusic.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -21,38 +41,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Bedtime
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.Forward10
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Lyrics
-import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.RepeatOne
-import androidx.compose.material.icons.rounded.Replay10
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -133,107 +134,204 @@ fun MiniPlayer(model: MainViewModel, onOpen: () -> Unit) {
 
 @Composable
 fun PlayerScreen(model: MainViewModel, onClose: () -> Unit, onSheet: (Sheet) -> Unit) {
+    val settings by model.store.settings.collectAsState()
+    PlayerColors(settings.playerStyle) {
+        AnimatedContent(
+            settings.playerStyle,
+            transitionSpec = { fadeIn(tween(450)) + scaleIn(tween(450), 0.92f) togetherWith fadeOut(tween(250)) },
+            label = "theme",
+        ) { style ->
+            PlayerColors(style) { PlayerBody(model, style, onClose, onSheet) }
+        }
+    }
+}
+
+@Composable
+private fun PlayerBackground(style: PlayerStyle, uri: android.net.Uri?) {
+    val c = MaterialTheme.colorScheme
+    val drift by rememberInfiniteTransition(label = "bg").animateFloat(
+        0f, 1f, infiniteRepeatable(tween(7000), RepeatMode.Reverse), label = "drift",
+    )
+    Box(Modifier.fillMaxSize().background(c.background)) {
+        if (style == PlayerStyle.IMMERSIVE) {
+            Artwork(uri, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.05f + drift * 0.12f; scaleY = scaleX }, size = 1080)
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Black.copy(alpha = 0.2f), Color.Black.copy(alpha = 0.95f))),
+                ),
+            )
+        }
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            when (style) {
+                PlayerStyle.GLASS -> {
+                    fun blob(color: Color, x: Float, y: Float) = drawCircle(
+                        Brush.radialGradient(listOf(color.copy(alpha = 0.55f), Color.Transparent), Offset(x, y), w * 0.7f),
+                        w * 0.7f, Offset(x, y),
+                    )
+                    blob(c.primary, w * drift, h * 0.15f)
+                    blob(c.tertiary, w * (1f - drift), h * 0.75f)
+                }
+                // Wood grain.
+                PlayerStyle.VINYL -> for (i in 0..40) drawLine(
+                    c.surfaceVariant.copy(alpha = 0.35f), Offset(0f, h * i / 40f), Offset(w, h * i / 40f + (i % 5) * 12f), 3f + i % 4,
+                )
+                // Retro stripes across the deck.
+                PlayerStyle.CASSETTE -> listOf(Color(0xFFD9481C), Color(0xFFE9A23B), Color(0xFF1F7A78)).forEachIndexed { i, color ->
+                    drawRect(color, Offset(0f, h * 0.09f + i * 10.dp.toPx()), Size(w, 8.dp.toPx()))
+                }
+                // Neon perspective grid.
+                PlayerStyle.CIRCLE -> {
+                    val horizon = h * 0.6f
+                    for (i in -8..8) drawLine(c.tertiary.copy(alpha = 0.3f), Offset(w / 2 + i * w / 30, horizon), Offset(w / 2 + i * w / 5, h), 2f)
+                    for (i in 0..8) {
+                        val f = (i + drift * 3f % 1f) / 9f
+                        val y = horizon + (h - horizon) * f * f
+                        drawLine(c.primary.copy(alpha = 0.3f), Offset(0f, y), Offset(w, y), 2f)
+                    }
+                }
+                else -> Unit
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerBody(
+    model: MainViewModel,
+    style: PlayerStyle,
+    onClose: () -> Unit,
+    onSheet: (Sheet) -> Unit,
+) {
     val state by model.player.state.collectAsState()
     val settings by model.store.settings.collectAsState()
     val user by model.store.user.collectAsState()
     val visible by model.visible.collectAsState()
+    val songs by model.songs.collectAsState()
     val track = state.current ?: return
     val position by rememberPosition(model, track.id)
-    val style = settings.playerStyle
-    val immersive = style == PlayerStyle.IMMERSIVE
+    val icons = playerIcons(style)
+    val song = songs.firstOrNull { it.id == track.id }
 
     Box(Modifier.fillMaxSize()) {
-        if (immersive) {
-            Artwork(track.uri, Modifier.fillMaxSize(), size = 1080)
-            val bg = MaterialTheme.colorScheme.background
-            Box(
-                Modifier.fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(bg.copy(alpha = 0.55f), bg.copy(alpha = 0.3f), bg.copy(alpha = 0.97f)))),
-            )
-        }
+        PlayerBackground(style, track.uri)
         Column(
-            Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+            Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClose) { Icon(Icons.Rounded.KeyboardArrowDown, "Close") }
+                ThemedButton(style, icons.close, "Close", onClose, 44.dp)
                 Text(
                     "${state.index + 1} / ${state.queue.size}",
                     Modifier.weight(1f),
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.labelLarge,
                 )
-                StyleMenu(model)
+                StyleMenu(model, style)
             }
 
-            val cover = Modifier.widthIn(max = 360.dp).fillMaxWidth(0.88f).aspectRatio(1f)
-                .trackGestures(model)
-            Spacer(Modifier.height(12.dp))
-            when (style) {
-                PlayerStyle.GLASS -> Box(cover.vibeSurface().padding(14.dp)) {
-                    Artwork(track.uri, Modifier.fillMaxSize().clip(MaterialTheme.shapes.large), size = 900)
-                }
-                PlayerStyle.VINYL -> Vinyl(track.uri, state.playing && visible, cover)
-                PlayerStyle.CASSETTE -> Cassette(track.uri, state.playing && visible, cover)
-                PlayerStyle.IMMERSIVE -> Spacer(cover)
-                PlayerStyle.CIRCLE -> CircleCover(
-                    track.uri,
-                    if (state.duration > 0) position.toFloat() / state.duration else 0f,
-                    cover,
-                )
-                PlayerStyle.MINIMAL -> Box(cover, contentAlignment = Alignment.Center) {
-                    Text(
-                        track.title,
-                        style = MaterialTheme.typography.displaySmall,
-                        textAlign = TextAlign.Center,
-                        maxLines = 4,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+            // The cover takes whatever height is left, so the controls always reach the bottom.
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                val side = minOf(maxWidth, maxHeight, 420.dp)
+                AnimatedContent(
+                    track.id to track.uri,
+                    transitionSpec = {
+                        slideInHorizontally { it } + fadeIn() + scaleIn(initialScale = 0.8f) togetherWith
+                            slideOutHorizontally { -it } + fadeOut() + scaleOut(targetScale = 0.8f)
+                    },
+                    contentKey = { it.first },
+                    label = "cover",
+                ) { (_, uri) ->
+                    val cover = Modifier.size(side).trackGestures(model)
+                    val spinning = state.playing && visible
+                    when (style) {
+                        PlayerStyle.GLASS -> {
+                            val scale by animateFloatAsState(if (state.playing) 1f else 0.85f, spring(Spring.DampingRatioMediumBouncy), label = "glass")
+                            Box(cover.graphicsLayer { scaleX = scale; scaleY = scale }.vibeSurface(36).padding(14.dp)) {
+                                Artwork(uri, Modifier.fillMaxSize().clip(RoundedCornerShape(26.dp)), size = 900)
+                            }
+                        }
+                        PlayerStyle.VINYL -> Vinyl(uri, spinning, cover)
+                        PlayerStyle.CASSETTE -> Cassette(uri, spinning, cover)
+                        PlayerStyle.IMMERSIVE -> Spacer(cover)
+                        PlayerStyle.CIRCLE -> CircleCover(
+                            uri,
+                            if (state.duration > 0) position.toFloat() / state.duration else 0f,
+                            cover,
+                        )
+                        PlayerStyle.MINIMAL -> Box(cover, contentAlignment = Alignment.CenterStart) {
+                            Text(
+                                track.title,
+                                style = MaterialTheme.typography.displayMedium,
+                                maxLines = 5,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
+            val align = if (style == PlayerStyle.MINIMAL) TextAlign.Start else TextAlign.Center
             if (style != PlayerStyle.MINIMAL) {
-                Text(track.title, Modifier.basicMarquee(), maxLines = 1, style = MaterialTheme.typography.titleLarge)
+                Text(
+                    track.title,
+                    Modifier.basicMarquee(),
+                    maxLines = 1,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontFamily = themeFont(style),
+                )
             }
             Text(
                 unknownArtist(track.artist),
+                Modifier.fillMaxWidth(),
+                textAlign = align,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                fontFamily = themeFont(style),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (state.error) {
                 Text("This file could not be played", color = MaterialTheme.colorScheme.error)
             }
             if (settings.visualizer && visible) {
-                AudioVisualizer(settings.visualizerStyle, state.playing, Modifier.fillMaxWidth().height(72.dp))
+                AudioVisualizer(settings.visualizerStyle, state.playing, Modifier.fillMaxWidth().height(56.dp))
             }
 
-            SeekBar(position, state.duration) { model.player.seekTo(it) }
-            Controls(model, state)
+            Spacer(Modifier.height(8.dp))
+            SeekBar(style, position, state.duration) { model.player.seekTo(it) }
+            Spacer(Modifier.height(12.dp))
+            Controls(model, state, style)
+            Spacer(Modifier.height(16.dp))
 
             val favorite = track.id in user.favorites
-            val song = model.songs.collectAsState().value.firstOrNull { it.id == track.id }
-            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                IconButton({ model.store.toggleFavorite(track.id) }) {
-                    Icon(
-                        if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        "Favorite",
-                        tint = if (favorite) MaterialTheme.colorScheme.primary else androidx.compose.material3.LocalContentColor.current,
-                    )
-                }
+            val bar = when (style) {
+                PlayerStyle.GLASS -> Modifier.vibeSurface(32)
+                PlayerStyle.VINYL -> Modifier.background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(50))
+                PlayerStyle.CIRCLE -> Modifier.border(1.dp, MaterialTheme.colorScheme.tertiary, CutCornerShape(14.dp))
+                else -> Modifier
+            }
+            Row(Modifier.fillMaxWidth().then(bar).padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                ThemedButton(
+                    style, if (favorite) icons.liked else icons.notLiked, "Favorite",
+                    { model.store.toggleFavorite(track.id) }, 46.dp, on = favorite,
+                )
                 if (song != null) {
-                    IconButton({ onSheet(Sheet.AddToPlaylist(song.id)) }) {
-                        Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, "Add to playlist")
-                    }
+                    ThemedButton(style, icons.addToList, "Add to playlist", { onSheet(Sheet.AddToPlaylist(song.id)) }, 46.dp)
                 }
-                IconButton({ onSheet(Sheet.LyricsSheet) }) { Icon(Icons.Rounded.Lyrics, "Lyrics") }
-                IconButton({ onSheet(Sheet.Queue) }) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, "Queue") }
-                IconButton({ onSheet(Sheet.Sleep) }) { Icon(Icons.Rounded.Bedtime, "Sleep timer") }
-                IconButton({ onSheet(Sheet.Speed) }) { Icon(Icons.Rounded.Speed, "Speed") }
+                ThemedButton(style, icons.lyrics, "Lyrics", { onSheet(Sheet.LyricsSheet) }, 46.dp)
+                ThemedButton(style, icons.queue, "Queue", { onSheet(Sheet.Queue) }, 46.dp)
+                ThemedButton(style, icons.sleep, "Sleep timer", { onSheet(Sheet.Sleep) }, 46.dp)
+                ThemedButton(style, icons.speed, "Speed", { onSheet(Sheet.Speed) }, 46.dp)
             }
         }
     }
+}
+
+private fun themeFont(style: PlayerStyle): FontFamily = when (style) {
+    PlayerStyle.VINYL -> FontFamily.Serif
+    PlayerStyle.CASSETTE, PlayerStyle.CIRCLE -> FontFamily.Monospace
+    else -> FontFamily.Default
 }
 
 /** Swipe for previous and next; double tap either half to jump ten seconds. */
@@ -252,10 +350,10 @@ private fun Modifier.trackGestures(model: MainViewModel): Modifier = this
     }
 
 @Composable
-private fun StyleMenu(model: MainViewModel) {
+private fun StyleMenu(model: MainViewModel, current: PlayerStyle) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton({ open = true }) { Icon(Icons.Rounded.Palette, "Player style") }
+        ThemedButton(current, playerIcons(current).style, "Player style", { open = true }, 44.dp)
         DropdownMenu(open, { open = false }) {
             PlayerStyle.entries.forEach { style ->
                 DropdownMenuItem(
@@ -363,60 +461,50 @@ private fun CircleCover(uri: android.net.Uri?, progress: Float, modifier: Modifi
 }
 
 @Composable
-private fun SeekBar(position: Long, duration: Long, onSeek: (Long) -> Unit) {
+private fun SeekBar(style: PlayerStyle, position: Long, duration: Long, onSeek: (Long) -> Unit) {
     var dragging by remember { mutableStateOf<Float?>(null) }
     val max = duration.coerceAtLeast(1).toFloat()
     val value = dragging ?: position.toFloat().coerceIn(0f, max)
     Column(Modifier.fillMaxWidth()) {
-        Slider(
-            value = value,
-            onValueChange = { dragging = it },
-            onValueChangeFinished = {
+        ThemedSeekTrack(
+            style, value / max,
+            onDrag = { dragging = it * max },
+            onDone = {
                 dragging?.let { onSeek(it.toLong()) }
                 dragging = null
             },
-            valueRange = 0f..max,
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(formatTime(value.toLong()), style = MaterialTheme.typography.labelMedium)
-            Text(formatTime(duration), style = MaterialTheme.typography.labelMedium)
+            Text(formatTime(value.toLong()), style = MaterialTheme.typography.labelMedium, fontFamily = themeFont(style))
+            Text(formatTime(duration), style = MaterialTheme.typography.labelMedium, fontFamily = themeFont(style))
         }
     }
 }
 
 @Composable
-private fun Controls(model: MainViewModel, state: PlayerState) {
-    val c = MaterialTheme.colorScheme
-    val idle = c.onSurfaceVariant
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
-            IconButton({ model.player.toggleShuffle() }) {
-                Icon(Icons.Rounded.Shuffle, "Shuffle", tint = if (state.shuffle) c.primary else idle)
-            }
-            IconButton({ model.player.previous() }) {
-                Icon(Icons.Rounded.SkipPrevious, "Previous", Modifier.size(36.dp))
-            }
-            FilledIconButton({ model.player.toggle() }, Modifier.size(72.dp)) {
-                Icon(
-                    if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    "Play or pause",
-                    Modifier.size(40.dp),
-                )
-            }
-            IconButton({ model.player.next() }) {
-                Icon(Icons.Rounded.SkipNext, "Next", Modifier.size(36.dp))
-            }
-            IconButton({ model.player.cycleRepeat() }) {
-                Icon(
-                    if (state.repeat == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                    "Repeat",
-                    tint = if (state.repeat == Player.REPEAT_MODE_OFF) idle else c.primary,
-                )
-            }
+private fun Controls(model: MainViewModel, state: PlayerState, style: PlayerStyle) {
+    val icons = playerIcons(style)
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            ThemedButton(style, icons.shuffle, "Shuffle", { model.player.toggleShuffle() }, on = state.shuffle)
+            ThemedButton(style, icons.previous, "Previous", { model.player.previous() }, 60.dp)
+            ThemedButton(
+                style, if (state.playing) icons.pause else icons.play, "Play or pause",
+                { model.player.toggle() }, 84.dp, on = state.playing, primary = true,
+            )
+            ThemedButton(style, icons.next, "Next", { model.player.next() }, 60.dp)
+            ThemedButton(
+                style,
+                if (state.repeat == Player.REPEAT_MODE_ONE) icons.repeatOne else icons.repeat,
+                "Repeat",
+                { model.player.cycleRepeat() },
+                on = state.repeat != Player.REPEAT_MODE_OFF,
+            )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(48.dp)) {
-            IconButton({ model.player.seekBy(-10_000) }) { Icon(Icons.Rounded.Replay10, "Back 10s") }
-            IconButton({ model.player.seekBy(10_000) }) { Icon(Icons.Rounded.Forward10, "Forward 10s") }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(72.dp)) {
+            ThemedButton(style, icons.back, "Back 10s", { model.player.seekBy(-10_000) })
+            ThemedButton(style, icons.forward, "Forward 10s", { model.player.seekBy(10_000) })
         }
     }
 }
