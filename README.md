@@ -80,6 +80,8 @@ curl -fsSL https://raw.githubusercontent.com/iMaBoLi/VibeMusic/main/build-apk.sh
 
 Inside a clone of this repository, run `bash build-apk.sh`.
 
+To update, run the same command again: it pulls the new source and rebuilds. Tools that are already installed are not downloaded again.
+
 With the tools already installed (JDK 17, Android SDK 35 and Gradle 8.9):
 
 ```bash

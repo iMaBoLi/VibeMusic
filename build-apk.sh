@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds the Vibe Music APK on a fresh Ubuntu machine: installs everything it needs, then builds.
 #   bash build-apk.sh
+# Run it again after a project update: it pulls the new source and rebuilds, without downloading the tools again.
 set -euo pipefail
 
 REPO_URL="https://github.com/iMaBoLi/VibeMusic.git"
@@ -74,6 +75,8 @@ run() {
     printf '      %s✓%s %s %s(%s)%s\n' "$GREEN" "$RESET" "$message" "$DIM" "$(clock $((SECONDS - start)))" "$RESET"
 }
 
+ok() { printf '      %s✓%s %s\n' "$GREEN" "$RESET" "$*"; }
+
 die() {
     trap - ERR
     printf '\n%s✗ Error:%s %s\n' "$RED$BOLD" "$RESET" "$*" >&2
@@ -93,12 +96,6 @@ main() {
     [ "$(uname -m)" = "x86_64" ] || die "Only x86_64 processors are supported (this machine: $(uname -m))."
     command -v apt-get >/dev/null || die "This script is made for Ubuntu and Debian."
 
-    local sudo=""
-    if [ "$(id -u)" -ne 0 ]; then
-        command -v sudo >/dev/null || die "Run as root or install sudo."
-        sudo="sudo"
-        sudo -v
-    fi
     mkdir -p "$TOOLS_DIR" "$ANDROID_HOME"
     LOG="$TOOLS_DIR/build.log"
     : >"$LOG"
@@ -109,9 +106,19 @@ main() {
         "$(df -h --output=avail "$TOOLS_DIR" | tail -n 1 | tr -d ' ')" "$RESET"
 
     step "System packages and Java 17"
-    run "Updating the package list" $sudo apt-get update
-    run "Installing Java 17, git, curl and unzip" $sudo env DEBIAN_FRONTEND=noninteractive \
-        apt-get install -y ca-certificates curl unzip git openjdk-17-jdk-headless
+    if [ -x /usr/lib/jvm/java-17-openjdk-amd64/bin/javac ] && command -v git curl unzip >/dev/null; then
+        ok "Already installed"
+    else
+        local sudo=""
+        if [ "$(id -u)" -ne 0 ]; then
+            command -v sudo >/dev/null || die "Run as root or install sudo."
+            sudo="sudo"
+            sudo -v
+        fi
+        run "Updating the package list" $sudo apt-get update
+        run "Installing Java 17, git, curl and unzip" $sudo env DEBIAN_FRONTEND=noninteractive \
+            apt-get install -y ca-certificates curl unzip git openjdk-17-jdk-headless
+    fi
     export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
     export PATH="$JAVA_HOME/bin:$PATH"
 
@@ -126,9 +133,14 @@ main() {
         mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
         rm "$TOOLS_DIR/cmdline-tools.zip"
     fi
-    # "yes" ends with a broken pipe once sdkmanager is done, which is not a failure.
-    run "Accepting the SDK licenses" bash -c 'yes | "$1" --licenses' _ "$sdkmanager"
-    run "Installing platform 35 and build tools" "$sdkmanager" "platform-tools" "$PLATFORM" "$BUILD_TOOLS"
+    if [ -d "$ANDROID_HOME/platform-tools" ] && [ -d "$ANDROID_HOME/platforms/${PLATFORM#*;}" ] &&
+        [ -d "$ANDROID_HOME/build-tools/${BUILD_TOOLS#*;}" ]; then
+        ok "Already installed"
+    else
+        # "yes" ends with a broken pipe once sdkmanager is done, which is not a failure.
+        run "Accepting the SDK licenses" bash -c 'yes | "$1" --licenses' _ "$sdkmanager"
+        run "Installing platform 35 and build tools" "$sdkmanager" "platform-tools" "$PLATFORM" "$BUILD_TOOLS"
+    fi
 
     step "Gradle $GRADLE_VERSION"
     local gradle="$TOOLS_DIR/gradle-$GRADLE_VERSION/bin/gradle"
@@ -138,7 +150,7 @@ main() {
         run "Unpacking Gradle" unzip -qo "$TOOLS_DIR/gradle.zip" -d "$TOOLS_DIR"
         rm "$TOOLS_DIR/gradle.zip"
     else
-        printf '      %s✓%s Already installed\n' "$GREEN" "$RESET"
+        ok "Already installed"
     fi
 
     step "Project source"
@@ -148,13 +160,26 @@ main() {
         project="$script_dir"
     else
         project="$HOME/VibeMusic"
-        if [ -d "$project/.git" ]; then
-            run "Updating the source" git -C "$project" pull --ff-only
+        [ -d "$project/.git" ] || run "Cloning the repository" git clone --depth 1 "$REPO_URL" "$project"
+    fi
+    if [ -d "$project/.git" ]; then
+        local before after script_before
+        before=$(git -C "$project" rev-parse --short HEAD)
+        script_before=$(git -C "$project" rev-parse HEAD:build-apk.sh 2>/dev/null || true)
+        run "Checking for updates" git -C "$project" pull --ff-only
+        after=$(git -C "$project" rev-parse --short HEAD)
+        if [ "$before" = "$after" ]; then
+            ok "Source is up to date ($after)"
         else
-            run "Cloning the repository" git clone --depth 1 "$REPO_URL" "$project"
+            ok "Updated: $before → $after"
+            # If the update changed this script, continue with the new one.
+            if [ -f "${BASH_SOURCE[0]:-}" ] && [ "$script_dir" = "$project" ] &&
+                [ "$script_before" != "$(git -C "$project" rev-parse HEAD:build-apk.sh 2>/dev/null || true)" ]; then
+                exec bash "$project/build-apk.sh"
+            fi
         fi
     fi
-    printf '      %s✓%s Project folder: %s\n' "$GREEN" "$RESET" "$project"
+    ok "Project folder: $project"
 
     step "Building the APK (the first build takes a few minutes)"
     # Give Gradle about half of the memory, between 1 and 3 GB, so small servers do not run out.
@@ -180,4 +205,4 @@ main() {
     printf '\n  📍 Path:\n  %s%s%s\n%s\n' "$CYAN$BOLD" "$apk" "$RESET" "$line"
 }
 
-main "$@"
+main "$@"; exit
