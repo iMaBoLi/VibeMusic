@@ -311,7 +311,8 @@ private fun PlayerBody(
                             cover,
                         )
                         PlayerStyle.AURORA, PlayerStyle.SYNTHWAVE, PlayerStyle.OCEAN,
-                        PlayerStyle.SAKURA, PlayerStyle.ROYAL, PlayerStyle.MATRIX,
+                        PlayerStyle.SAKURA, PlayerStyle.ROYAL, PlayerStyle.MATRIX, PlayerStyle.SUNSET, PlayerStyle.FOREST,
+                        PlayerStyle.ICE, PlayerStyle.LAVA, PlayerStyle.GALAXY, PlayerStyle.CANDY,
                         -> ThemeCover(style, uri, state.playing && visible, cover)
                         PlayerStyle.MINIMAL -> Box(cover, contentAlignment = Alignment.CenterStart) {
                             Text(
@@ -362,7 +363,9 @@ private fun PlayerBody(
                 PlayerStyle.GLASS -> Modifier.vibeSurface(32)
                 PlayerStyle.VINYL -> Modifier.background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(50))
                 PlayerStyle.CIRCLE -> Modifier.border(1.dp, MaterialTheme.colorScheme.tertiary, CutCornerShape(14.dp))
-                PlayerStyle.AURORA, PlayerStyle.OCEAN, PlayerStyle.SAKURA -> Modifier.background(
+                PlayerStyle.AURORA, PlayerStyle.OCEAN, PlayerStyle.SAKURA, PlayerStyle.SUNSET, PlayerStyle.FOREST,
+                PlayerStyle.ICE, PlayerStyle.LAVA, PlayerStyle.GALAXY, PlayerStyle.CANDY,
+                -> Modifier.background(
                     MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f), RoundedCornerShape(50),
                 )
                 PlayerStyle.SYNTHWAVE -> Modifier.border(

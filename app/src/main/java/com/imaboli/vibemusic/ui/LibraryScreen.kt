@@ -187,7 +187,8 @@ fun LibraryScreen(
 
         val browsing = hasAccess && !(scanning && all.isEmpty())
         val searchingNow = searching && query.isNotBlank()
-        val tabs = listOf("🎵 Songs", "❤️ Favorites", "📜 Playlists", "💿 Albums", "🎤 Artists", "📁 Folders")
+        val tabs = tabEmojis(settings.playerStyle)
+            .zip(listOf("Songs", "Favorites", "Playlists", "Albums", "Artists", "Folders")) { emoji, name -> "$emoji $name" }
         AnimatedVisibility(browsing && !searchingNow && group == null) {
             ScrollableTabRow(selectedTabIndex = tab, containerColor = Color.Transparent, edgePadding = 8.dp) {
                 tabs.forEachIndexed { i, name -> Tab(tab == i, { tab = i }, text = { Text(name) }) }

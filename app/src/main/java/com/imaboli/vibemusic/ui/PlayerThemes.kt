@@ -152,6 +152,31 @@ fun playerIcons(style: PlayerStyle): PlayerIcons = when (style) {
         previous = Icons.Sharp.SkipPrevious, next = Icons.Sharp.SkipNext,
         liked = Icons.Sharp.Favorite, notLiked = Icons.Sharp.FavoriteBorder, lyrics = Icons.Sharp.Code,
     )
+    PlayerStyle.SUNSET -> playerIcons(PlayerStyle.GLASS).copy(
+        style = Icons.Rounded.WbTwilight, liked = Icons.Rounded.WbSunny, notLiked = Icons.Outlined.WbSunny,
+    )
+    PlayerStyle.FOREST -> playerIcons(PlayerStyle.GLASS).copy(
+        style = Icons.Rounded.Forest, liked = Icons.Rounded.Eco, notLiked = Icons.Outlined.Eco,
+        repeat = Icons.Rounded.Autorenew,
+    )
+    PlayerStyle.ICE -> playerIcons(PlayerStyle.IMMERSIVE).copy(
+        close = Icons.Outlined.KeyboardArrowDown, style = Icons.Outlined.AcUnit,
+        play = Icons.Outlined.PlayArrow, pause = Icons.Outlined.Pause,
+        liked = Icons.Filled.AcUnit, notLiked = Icons.Outlined.AcUnit,
+    )
+    PlayerStyle.LAVA -> playerIcons(PlayerStyle.VINYL).copy(
+        style = Icons.Filled.Whatshot, liked = Icons.Filled.LocalFireDepartment,
+        notLiked = Icons.Outlined.LocalFireDepartment, previous = Icons.Filled.FastRewind,
+        next = Icons.Filled.FastForward, shuffle = Icons.Filled.Shuffle, repeat = Icons.Filled.Repeat,
+    )
+    PlayerStyle.GALAXY -> playerIcons(PlayerStyle.GLASS).copy(
+        style = Icons.Rounded.RocketLaunch, liked = Icons.Rounded.Star, notLiked = Icons.Rounded.StarOutline,
+        repeat = Icons.Rounded.AllInclusive,
+    )
+    PlayerStyle.CANDY -> playerIcons(PlayerStyle.GLASS).copy(
+        style = Icons.Rounded.Cake, liked = Icons.Rounded.Favorite, notLiked = Icons.Rounded.FavoriteBorder,
+        previous = Icons.Rounded.FastRewind, next = Icons.Rounded.FastForward,
+    )
 }
 
 /** Each player theme brings its own colours; GLASS follows the app palette. */
@@ -183,6 +208,12 @@ fun playerScheme(style: PlayerStyle, base: ColorScheme, appDark: Boolean): Color
         PlayerStyle.SAKURA -> dark(Color(0xFFCF4672), Color.White, Color(0xFF6F9A62), Color(0xFFFFF0F4), Color(0xFF4A2431), Color(0xFFFAD6E0))
         PlayerStyle.ROYAL -> dark(Color(0xFFD4AF37), Color(0xFF1A1400), Color(0xFFF3E2A0), Color(0xFF0C0B09), Color(0xFFF6EFD9), Color(0xFF1F1C14))
         PlayerStyle.MATRIX -> dark(Color(0xFF39FF6A), Color(0xFF00230A), Color(0xFF12A83E), Color(0xFF010602), Color(0xFFC8FFD4), Color(0xFF0A1F0F))
+        PlayerStyle.SUNSET -> dark(Color(0xFFFFB347), Color(0xFF331500), Color(0xFFFF5E7E), Color(0xFF2A1030), Color(0xFFFFF0E5), Color(0xFF4A2048))
+        PlayerStyle.FOREST -> dark(Color(0xFF9FD356), Color(0xFF12240A), Color(0xFF3FA37A), Color(0xFF0C1A10), Color(0xFFE9F5E1), Color(0xFF1D3524))
+        PlayerStyle.ICE -> dark(Color(0xFF1677B8), Color.White, Color(0xFF6A7FD8), Color(0xFFEAF6FF), Color(0xFF0F2A44), Color(0xFFD0E8FA))
+        PlayerStyle.LAVA -> dark(Color(0xFFFF5A1F), Color(0xFF240500), Color(0xFFFFC21F), Color(0xFF140605), Color(0xFFFFE9E0), Color(0xFF33110C))
+        PlayerStyle.GALAXY -> dark(Color(0xFFC08CFF), Color(0xFF1C0638), Color(0xFF5CC8FF), Color(0xFF080518), Color(0xFFF0EAFF), Color(0xFF1D1440))
+        PlayerStyle.CANDY -> dark(Color(0xFFE5399E), Color.White, Color(0xFF22B8CF), Color(0xFFFFF6FB), Color(0xFF3D1B4F), Color(0xFFF5DDF5))
     }
 }
 
@@ -198,7 +229,11 @@ fun PlayerColors(style: PlayerStyle, content: @Composable () -> Unit) {
 }
 
 internal fun buttonShape(style: PlayerStyle): Shape = when (style) {
-    PlayerStyle.AURORA, PlayerStyle.SYNTHWAVE -> CircleShape
+    PlayerStyle.AURORA, PlayerStyle.SYNTHWAVE, PlayerStyle.GALAXY, PlayerStyle.SUNSET -> CircleShape
+    PlayerStyle.FOREST -> RoundedCornerShape(18, 50, 18, 50)
+    PlayerStyle.ICE -> CutCornerShape(30)
+    PlayerStyle.LAVA -> RoundedCornerShape(50, 50, 28, 28)
+    PlayerStyle.CANDY -> RoundedCornerShape(36)
     PlayerStyle.OCEAN -> RoundedCornerShape(50, 50, 18, 50)
     PlayerStyle.SAKURA -> RoundedCornerShape(50, 18, 50, 18)
     PlayerStyle.ROYAL -> CutCornerShape(28)
@@ -249,7 +284,9 @@ fun ThemedButton(
         style == PlayerStyle.CASSETTE -> if (primary) c.primary else c.surfaceVariant
         style == PlayerStyle.MINIMAL -> if (primary) c.primary else Color.Transparent
         primary -> c.primary
-        style == PlayerStyle.AURORA || style == PlayerStyle.OCEAN || style == PlayerStyle.SAKURA ->
+        style == PlayerStyle.AURORA || style == PlayerStyle.OCEAN || style == PlayerStyle.SAKURA ||
+            style == PlayerStyle.SUNSET || style == PlayerStyle.FOREST || style == PlayerStyle.ICE ||
+            style == PlayerStyle.LAVA || style == PlayerStyle.GALAXY || style == PlayerStyle.CANDY ->
             c.primary.copy(alpha = if (active) 0.24f else 0.1f)
         (style == PlayerStyle.SYNTHWAVE || style == PlayerStyle.MATRIX) && active -> c.primary.copy(alpha = 0.18f)
         style == PlayerStyle.GLASS -> c.onBackground.copy(alpha = if (active) 0.2f else 0.07f)
@@ -270,6 +307,10 @@ fun ThemedButton(
         PlayerStyle.SYNTHWAVE -> Modifier.border(2.dp, c.tertiary.copy(alpha = if (active || primary) 1f else 0.45f), shape)
         PlayerStyle.ROYAL -> Modifier.border(1.dp, c.primary.copy(alpha = if (active || primary) 1f else 0.45f), shape)
         PlayerStyle.MATRIX -> Modifier.border(1.dp, c.primary.copy(alpha = if (active || primary) 1f else 0.35f), shape)
+        PlayerStyle.SUNSET, PlayerStyle.LAVA, PlayerStyle.GALAXY ->
+            Modifier.border(1.5.dp, Brush.verticalGradient(listOf(c.tertiary.copy(alpha = 0.8f), c.primary.copy(alpha = 0.3f))), shape)
+        PlayerStyle.FOREST, PlayerStyle.ICE -> Modifier.border(1.dp, c.primary.copy(alpha = if (active || primary) 1f else 0.4f), shape)
+        PlayerStyle.CANDY -> Modifier.border(3.dp, Color.White, shape)
         PlayerStyle.AURORA -> Modifier.border(1.dp, Brush.linearGradient(listOf(c.primary.copy(alpha = 0.6f), c.tertiary.copy(alpha = 0.6f))), shape)
         else -> Modifier
     }
@@ -308,6 +349,21 @@ fun ThemedButton(
                         val at = center + Offset(cos(a).toFloat(), sin(a).toFloat()) * (r * (0.9f + 0.8f * t))
                         drawCircle(c.primary.copy(alpha = 1f - t), (if (style == PlayerStyle.SAKURA) 5.dp else 2.5.dp).toPx() * (1f - t * 0.5f), at)
                     }
+                    PlayerStyle.SUNSET -> drawCircle(c.tertiary.copy(alpha = 0.6f * (1f - t)), r * (1f + t))
+                    PlayerStyle.LAVA -> for (i in 0 until 9) {
+                        val x = center.x + (i - 4) * r * 0.25f
+                        drawCircle(if (i % 2 == 0) c.primary else c.tertiary, 4.dp.toPx() * (1f - t), Offset(x, center.y - r * t * (1.2f + (i % 3) * 0.4f)))
+                    }
+                    PlayerStyle.FOREST, PlayerStyle.CANDY -> for (i in 0 until 8) {
+                        val a = 2 * PI * i / 8
+                        val at = center + Offset(cos(a).toFloat(), sin(a).toFloat()) * (r * (0.8f + t))
+                        drawCircle(if (i % 2 == 0) c.primary else c.tertiary, 5.dp.toPx() * (1f - t), at)
+                    }
+                    PlayerStyle.ICE, PlayerStyle.GALAXY -> for (i in 0 until 6) {
+                        val a = 2 * PI * i / 6
+                        val dir = Offset(cos(a).toFloat(), sin(a).toFloat())
+                        drawLine(c.primary.copy(alpha = 1f - t), center + dir * (r * (0.8f + t)), center + dir * (r * (1.15f + t)), 2.dp.toPx(), StrokeCap.Round)
+                    }
                     else -> Unit
                 }
             }
@@ -329,6 +385,16 @@ fun ThemedButton(
                     PlayerStyle.ROYAL -> { rotationX = 360f * t; cameraDistance = 12f * density }
                     // A short glitch shake.
                     PlayerStyle.MATRIX -> translationX = 5.dp.toPx() * sin(t * 12 * PI).toFloat() * (1f - t)
+                    PlayerStyle.SUNSET -> translationY = -8.dp.toPx() * wave
+                    PlayerStyle.FOREST -> rotationZ = 18f * sin(t * 3 * PI).toFloat() * (1f - t)
+                    PlayerStyle.ICE -> rotationZ = 180f * t
+                    PlayerStyle.LAVA -> { scaleX *= 1f - 0.1f * wave; scaleY *= 1f + 0.22f * wave }
+                    PlayerStyle.GALAXY -> { rotationZ = 360f * t; scaleX *= 1f - 0.25f * wave; scaleY = scaleX }
+                    PlayerStyle.CANDY -> {
+                        val jelly = sin(t * 5 * PI).toFloat() * (1f - t) * 0.22f
+                        scaleX *= 1f + jelly
+                        scaleY *= 1f - jelly
+                    }
                     PlayerStyle.CASSETTE -> Unit
                 }
             }
@@ -432,6 +498,53 @@ fun ThemedSeekTrack(style: PlayerStyle, fraction: Float, onDrag: (Float) -> Unit
                 drawLine(rest, Offset(0f, mid), Offset(w, mid), 1.dp.toPx())
                 drawLine(c.primary, Offset(0f, mid), Offset(x, mid), 2.dp.toPx())
                 drawLine(c.primary, Offset(x, mid - 9.dp.toPx()), Offset(x, mid + 9.dp.toPx()), 2.dp.toPx())
+            }
+            PlayerStyle.ICE -> {
+                line(rest, w, 4.dp)
+                line(c.primary, x, 4.dp)
+                for (i in 0 until 3) {
+                    val a = PI * i / 3
+                    val arm = Offset(cos(a).toFloat(), sin(a).toFloat()) * 12.dp.toPx()
+                    drawLine(c.primary, Offset(x, mid) - arm, Offset(x, mid) + arm, 3.dp.toPx(), StrokeCap.Round)
+                }
+            }
+            PlayerStyle.LAVA, PlayerStyle.SUNSET -> {
+                line(rest, w, 8.dp)
+                if (x > 0) drawLine(
+                    Brush.horizontalGradient(listOf(c.tertiary, c.primary), 0f, x.coerceAtLeast(1f)),
+                    Offset(0f, mid), Offset(x, mid), 8.dp.toPx(), StrokeCap.Round,
+                )
+                drawCircle(c.primary.copy(alpha = 0.35f), 15.dp.toPx(), Offset(x, mid))
+                drawCircle(c.tertiary, 8.dp.toPx(), Offset(x, mid))
+            }
+            PlayerStyle.FOREST -> {
+                line(rest, w, 3.dp)
+                line(c.primary, x, 5.dp)
+                var at = 14.dp.toPx()
+                var up = true
+                while (at < x) {
+                    drawOval(c.tertiary, Offset(at - 3.dp.toPx(), mid + if (up) -10.dp.toPx() else 2.dp.toPx()), Size(6.dp.toPx(), 8.dp.toPx()))
+                    up = !up
+                    at += 22.dp.toPx()
+                }
+                drawCircle(c.primary, 9.dp.toPx(), Offset(x, mid))
+            }
+            PlayerStyle.GALAXY -> {
+                for (i in 0..30) drawCircle(rest, (1 + i % 3).dp.toPx(), Offset(w * i / 30f, mid + ((i * 7) % 5 - 2).dp.toPx()))
+                line(c.primary, x, 3.dp)
+                drawCircle(c.tertiary, 8.dp.toPx(), Offset(x, mid))
+                drawOval(c.primary, Offset(x - 15.dp.toPx(), mid - 4.dp.toPx()), Size(30.dp.toPx(), 8.dp.toPx()), style = Stroke(1.5.dp.toPx()))
+            }
+            PlayerStyle.CANDY -> {
+                line(rest, w, 14.dp)
+                if (x > 0) line(c.primary, x, 14.dp)
+                var at = 8.dp.toPx()
+                while (at < x) {
+                    drawLine(Color.White.copy(alpha = 0.6f), Offset(at, mid - 6.dp.toPx()), Offset(at - 6.dp.toPx(), mid + 6.dp.toPx()), 3.dp.toPx())
+                    at += 14.dp.toPx()
+                }
+                drawCircle(Color.White, 12.dp.toPx(), Offset(x, mid))
+                drawCircle(c.tertiary, 7.dp.toPx(), Offset(x, mid))
             }
             PlayerStyle.AURORA, PlayerStyle.SYNTHWAVE -> {
                 val thick = if (style == PlayerStyle.AURORA) 6.dp else 12.dp

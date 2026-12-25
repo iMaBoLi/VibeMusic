@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.imaboli.vibemusic.MainViewModel
 import com.imaboli.vibemusic.data.Palette
 import com.imaboli.vibemusic.data.Song
+import com.imaboli.vibemusic.widget.Widgets
 
 @Composable
 fun VibeApp(model: MainViewModel, onRequestAccess: () -> Unit) {
@@ -61,6 +62,8 @@ fun VibeApp(model: MainViewModel, onRequestAccess: () -> Unit) {
             else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
             activity?.enableEdgeToEdge(statusBarStyle = bar, navigationBarStyle = bar)
         }
+        // The playback service may not be running, so theme changes redraw the widgets from here too.
+        LaunchedEffect(settings.playerStyle, settings.palette, settings.themeMode) { Widgets.refresh(context) }
         LaunchedEffect(settings.keepScreenOn) {
             val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
             if (settings.keepScreenOn) activity?.window?.addFlags(flag) else activity?.window?.clearFlags(flag)

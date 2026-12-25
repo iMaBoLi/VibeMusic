@@ -53,6 +53,12 @@ fun playerStyleName(style: PlayerStyle): String = when (style) {
     PlayerStyle.SAKURA -> "Sakura"
     PlayerStyle.ROYAL -> "Royal Gold"
     PlayerStyle.MATRIX -> "Matrix"
+    PlayerStyle.SUNSET -> "Sunset"
+    PlayerStyle.FOREST -> "Forest"
+    PlayerStyle.ICE -> "Ice"
+    PlayerStyle.LAVA -> "Lava"
+    PlayerStyle.GALAXY -> "Galaxy"
+    PlayerStyle.CANDY -> "Candy"
 }
 
 fun playerStyleEmoji(style: PlayerStyle): String = when (style) {
@@ -68,6 +74,12 @@ fun playerStyleEmoji(style: PlayerStyle): String = when (style) {
     PlayerStyle.SAKURA -> "🌸"
     PlayerStyle.ROYAL -> "👑"
     PlayerStyle.MATRIX -> "💻"
+    PlayerStyle.SUNSET -> "🌅"
+    PlayerStyle.FOREST -> "🌲"
+    PlayerStyle.ICE -> "❄️"
+    PlayerStyle.LAVA -> "🌋"
+    PlayerStyle.GALAXY -> "🪐"
+    PlayerStyle.CANDY -> "🍭"
 }
 
 /** Every player theme as a small live preview in its own colours. */
@@ -160,6 +172,16 @@ private fun ThemePreview(style: PlayerStyle, primary: Color, tertiary: Color, in
             )
             PlayerStyle.SAKURA, PlayerStyle.OCEAN -> drawCircle(art, side / 2, middle)
             PlayerStyle.GLASS, PlayerStyle.AURORA -> cover(side * 0.2f)
+            PlayerStyle.SUNSET, PlayerStyle.LAVA -> cover(side * 0.12f)
+            PlayerStyle.FOREST, PlayerStyle.CANDY -> cover(side * 0.34f)
+            PlayerStyle.ICE -> {
+                cover(0f)
+                for (x in listOf(left, left + side)) for (y in listOf(top, top + side)) drawCircle(ink, side / 16, Offset(x, y))
+            }
+            PlayerStyle.GALAXY -> {
+                drawCircle(art, side * 0.36f, middle)
+                drawOval(primary, Offset(left, middle.y - side * 0.16f), Size(side, side * 0.32f), style = Stroke2)
+            }
         }
         val textY = h * 0.66f
         drawRoundRect(ink, Offset(w * 0.24f, textY), Size(w * 0.52f, h * 0.028f), CornerRadius(8f))

@@ -16,10 +16,14 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.net.Uri
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.TypefaceSpan
 import android.widget.RemoteViews
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.font.FontFamily
 import com.imaboli.vibemusic.MainActivity
 import com.imaboli.vibemusic.R
 import com.imaboli.vibemusic.data.Library
@@ -30,6 +34,8 @@ import com.imaboli.vibemusic.playback.PlayerConnection
 import com.imaboli.vibemusic.ui.ArtworkCache
 import com.imaboli.vibemusic.ui.baseScheme
 import com.imaboli.vibemusic.ui.playerScheme
+import com.imaboli.vibemusic.ui.playerStyleEmoji
+import com.imaboli.vibemusic.ui.themeFont
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -129,17 +135,26 @@ object Widgets {
         )
         // Calls for views a layout does not have are ignored by the launcher.
         views.setImageViewBitmap(R.id.widget_art, cover(settings.playerStyle, art, c.primary, c.tertiary))
-        views.setTextViewText(R.id.widget_title, now.title.ifBlank { "Vibe Music" })
-        views.setTextViewText(R.id.widget_artist, if (now.title.isBlank()) "Tap to open" else now.artist.ifBlank { "Unknown artist" })
+        val heading = playerStyleEmoji(settings.playerStyle) + " " + now.title.ifBlank { "Vibe Music" }
+        views.setTextViewText(R.id.widget_title, styled(heading, settings.playerStyle))
+        val subtitle = if (now.title.isBlank()) "Tap to open" else now.artist.ifBlank { "Unknown artist" }
+        views.setTextViewText(R.id.widget_artist, styled(subtitle, settings.playerStyle))
         views.setTextColor(R.id.widget_title, ink)
         views.setTextColor(R.id.widget_artist, c.onSurfaceVariant.toArgb())
 
         val favorite = now.id in Store.get(context).user.value.favorites
-        views.setImageViewResource(R.id.widget_play, if (now.playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play)
+        val playIcon = if (now.playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play
+        views.setImageViewResource(R.id.widget_play, playIcon)
         views.setImageViewResource(R.id.widget_fav, if (favorite) R.drawable.ic_widget_heart else R.drawable.ic_widget_heart_outline)
-        // The mini button sits on a dark disc over the cover.
-        val playTint = if (kind.layout == R.layout.widget_mini) android.graphics.Color.WHITE else accent
-        views.setInt(R.id.widget_play, "setColorFilter", playTint)
+        // The mini button sits on a dark disc over the cover; elsewhere play is a solid themed button.
+        if (kind.layout == R.layout.widget_mini) {
+            views.setInt(R.id.widget_play, "setColorFilter", android.graphics.Color.WHITE)
+        } else {
+            val button = WidgetArt.playButton(context, settings.playerStyle, playIcon, accent, c.tertiary.toArgb(), c.onPrimary.toArgb())
+            views.setInt(R.id.widget_play, "setColorFilter", android.graphics.Color.TRANSPARENT)
+            views.setViewPadding(R.id.widget_play, 2, 2, 2, 2)
+            views.setImageViewBitmap(R.id.widget_play, button)
+        }
         views.setInt(R.id.widget_prev, "setColorFilter", ink)
         views.setInt(R.id.widget_next, "setColorFilter", ink)
         views.setInt(R.id.widget_fav, "setColorFilter", if (favorite) accent else ink)
@@ -187,6 +202,8 @@ object Widgets {
                 val r = when (style) {
                     PlayerStyle.CASSETTE -> radius * 0.35f
                     PlayerStyle.MATRIX, PlayerStyle.MINIMAL -> radius * 0.1f
+                    PlayerStyle.ICE -> radius * 0.3f
+                    PlayerStyle.CANDY -> radius * 1.5f
                     else -> radius
                 }
                 addRoundRect(rect, r, r, Path.Direction.CW)
@@ -206,10 +223,11 @@ object Widgets {
         )
         canvas.drawPath(path, paint)
         paint.shader = null
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 3f
-        paint.color = primary.copy(alpha = 0.6f).toArgb()
-        canvas.drawPath(path, paint)
+        canvas.save()
+        canvas.clipPath(path)
+        WidgetArt.decorate(canvas, style, w.toFloat(), h.toFloat(), primary.toArgb(), tertiary.toArgb(), bg.toArgb())
+        canvas.restore()
+        WidgetArt.frame(canvas, style, path, w.toFloat(), h.toFloat(), primary.toArgb(), tertiary.toArgb())
         return bitmap
     }
 
@@ -230,7 +248,18 @@ object Widgets {
             LinearGradient(0f, 0f, side.toFloat(), side.toFloat(), primary.toArgb(), tertiary.toArgb(), Shader.TileMode.CLAMP)
         }
         canvas.drawPath(path, paint)
+        WidgetArt.coverFrame(canvas, style, path, side.toFloat(), primary.toArgb(), tertiary.toArgb())
         return bitmap
+    }
+
+    /** Titles carry the theme's emoji and font, so each theme reads differently. */
+    private fun styled(text: String, style: PlayerStyle): CharSequence = SpannableString(text).apply {
+        val family = when (themeFont(style)) {
+            FontFamily.Serif -> "serif"
+            FontFamily.Monospace -> "monospace"
+            else -> null
+        }
+        if (family != null) setSpan(TypefaceSpan(family), 0, length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
     }
 
     /** Runs a button press through the playback service, reloading the last queue if it was closed. */
