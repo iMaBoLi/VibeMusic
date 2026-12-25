@@ -3,7 +3,7 @@
 An offline music player for Android, built with Kotlin, Jetpack Compose and Media3.
 No ads, no account and no internet permission.
 
-**Version:** 2.0.0 (versionCode 6) · **Minimum Android:** 6.0 (API 23) · **Application ID:** `com.imaboli.vibemusic`
+**Version:** 1.0.0 (versionCode 7) · **Minimum Android:** 6.0 (API 23) · **Application ID:** `com.imaboli.vibemusic`
 
 ## Features
 
@@ -14,6 +14,8 @@ No ads, no account and no internet permission.
 - Hide folders and very short files
 - Favorites and playlists (create, rename, delete)
 - Smart lists: recently added, most played, recently played
+- Floating "Play all" and "Shuffle" buttons over every song list
+- A floating now-playing bar that moves while music plays
 - Share a file and view its details
 - Open audio files from other apps
 
@@ -28,18 +30,31 @@ No ads, no account and no internet permission.
 - Equalizer, bass boost, virtualizer and loudness (depending on the device)
 
 ### Player
-- Twelve themes: Glass, Vinyl, Cassette, Immersive, Neon, Minimal, Aurora, Synthwave, Ocean, Sakura, Royal Gold, Matrix, picked from a preview grid
+- The player follows the app theme, with its own cover, seek bar, icons and button animations
 - Live visualizer in three modes: bars, wave, radial
 - Swipe the cover for previous or next, double tap to jump 10 seconds
 - Lyrics: edit, import LRC files, line-by-line sync and tap to seek
 
 ### Appearance
-- Ten color palettes, including system colors (Android 12+) and album art colors
-- Five app styles: Glass, Solid, Neon, Soft, Minimal
+- Twelve themes for the whole app, player and widgets: Glass, Vinyl, Cassette, Immersive, Neon, Minimal, Aurora, Synthwave, Ocean, Sakura, Royal Gold, Matrix
+- Eight styles for the app name; tap it on the home page to change it
+- Glass theme: ten color palettes, including system colors (Android 12+) and album art colors
+- Glass theme: five app styles: Glass, Solid, Neon, Soft, Minimal
 - Light, dark, system and pure black AMOLED modes
 - Adjustable corner radius, text size and compact list
 
-### Dashboard
+### Widgets
+| Widget | Size | Controls |
+|---|---|---|
+| Mini button | 1×1 | Play or pause |
+| Cover | 2×2 | Previous, play, next |
+| Slim bar | 4×1 | Cover, title, previous, play, next |
+| Player | 4×2 | Favorite, previous, play, next |
+| Big player | 4×4 | Shuffle, previous, play, next, repeat, favorite |
+
+Widgets take the colors and shape of the chosen theme.
+
+### Settings
 - Statistics: songs, plays, minutes listened and favorites
 - All settings grouped into sections
 - Backup and restore of settings, favorites and playlists
@@ -58,7 +73,7 @@ Requires JDK 17, Android SDK 35 and Gradle 8.9.
 gradle assembleRelease
 ```
 
-Output: `app/build/outputs/apk/release/VibeMusic-v2.0.0-release.apk`
+Output: `app/build/outputs/apk/release/VibeMusic-v1.0.0-release.apk`
 
 ### Release signing
 Without your own key, the APK is signed with the debug key. That key differs between machines, so a new build will not install over an older one.
@@ -76,6 +91,6 @@ On GitHub, add these secrets: `KEYSTORE_BASE64` (the output of `base64 -w0 vibe.
 1. Raise `versionCode` and `versionName` in `app/build.gradle.kts`.
 2. Create and push a tag:
    ```bash
-   git tag v2.0.0 && git push origin v2.0.0
+   git tag v1.0.0 && git push origin v1.0.0
    ```
    GitHub Actions builds the APK and publishes it under Releases.

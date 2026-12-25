@@ -10,8 +10,8 @@ android {
         applicationId = "com.imaboli.vibemusic"
         minSdk = 23
         targetSdk = 35
-        versionCode = 6
-        versionName = "2.0.0"
+        versionCode = 7
+        versionName = "1.0.0"
     }
     // A private key from the environment signs releases; without one the debug key is used.
     val keystore = System.getenv("KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
