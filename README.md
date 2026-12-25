@@ -72,7 +72,15 @@ Widgets take the colors and shape of the chosen theme.
 | Record audio | Visualizer only; nothing is stored |
 
 ## Build the APK
-Requires JDK 17, Android SDK 35 and Gradle 8.9.
+On a fresh Ubuntu machine (x86_64, about 8 GB of free disk), one command installs everything, builds the APK and prints its path:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/iMaBoLi/VibeMusic/main/build-apk.sh | bash
+```
+
+Inside a clone of this repository, run `bash build-apk.sh`.
+
+With the tools already installed (JDK 17, Android SDK 35 and Gradle 8.9):
 
 ```bash
 gradle assembleRelease
@@ -89,16 +97,6 @@ Create a key:
 ```bash
 keytool -genkeypair -v -keystore vibe.jks -alias vibe -keyalg RSA -keysize 2048 -validity 10000
 ```
-
-On GitHub, add these secrets: `KEYSTORE_BASE64` (the output of `base64 -w0 vibe.jks`), `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
-
-### Publish a version
-1. Raise `versionCode` and `versionName` in `app/build.gradle.kts`.
-2. Create and push a tag:
-   ```bash
-   git tag v1.1.0 && git push origin v1.1.0
-   ```
-   GitHub Actions builds the APK and publishes it under Releases.
 
 ## Credits
 The headphone in the app icon is from [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft (MIT).
