@@ -82,6 +82,14 @@ Inside a clone of this repository, run `bash build-apk.sh`.
 
 To update, run the same command again: it pulls the new source and rebuilds. Tools that are already installed are not downloaded again.
 
+### On the phone (Termux)
+Install [Termux from F-Droid](https://f-droid.org/packages/com.termux/) (the Play Store build is different), then run the command below. It needs a 64-bit phone and about 5 GB of free storage. The APK is copied to Downloads. Run it again to update.
+
+```bash
+pkg install -y curl && curl -fsSL https://raw.githubusercontent.com/iMaBoLi/VibeMusic/main/build-apk-termux.sh | bash
+```
+
+### With your own tools
 With the tools already installed (JDK 17, Android SDK 35 and Gradle 8.9):
 
 ```bash
