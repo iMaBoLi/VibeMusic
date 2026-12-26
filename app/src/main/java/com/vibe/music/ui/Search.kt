@@ -112,27 +112,6 @@ private fun Modifier.searchSurface(): Modifier {
     return clip(shape).background(c.primaryContainer.copy(alpha = 0.35f)).border(1.5.dp, brush, shape)
 }
 
-/** The resting search field on the home page; touching it opens the search. */
-@Composable
-fun SearchPill(count: Int, onClick: () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).searchSurface()
-            .clickable(onClickLabel = "Search", onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Rounded.Search, "Search", tint = c.primary)
-        Text(
-            "Search $count songs, artists, albums",
-            Modifier.weight(1f).padding(horizontal = 10.dp),
-            color = c.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(tabEmojis(LocalVibe.current.theme).first())
-    }
-}
-
 /** The open search field, focused as soon as it appears. */
 @Composable
 fun SearchField(query: String, onQuery: (String) -> Unit, onSubmit: () -> Unit, onClose: () -> Unit) {

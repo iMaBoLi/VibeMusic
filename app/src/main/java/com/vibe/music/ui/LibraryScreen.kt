@@ -80,6 +80,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
@@ -167,10 +168,13 @@ fun LibraryScreen(
             SearchField(query, { query = it }, { model.store.addSearch(query) }) { closeSearch() }
         } else {
             if (group == null) {
-                // One row: the name in the middle of the screen, settings at the end.
+                // One row: search at the start, the name in the middle of the screen, settings at the end.
                 Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
                     Box(Modifier.align(Alignment.Center).padding(horizontal = 52.dp)) {
                         AppTitle(settings.titleStyle, Modifier.clickable { onSheet(Sheet.TitleStyles) })
+                    }
+                    Box(Modifier.align(Alignment.CenterStart)) {
+                        ThemedButton(settings.playerStyle, Icons.Rounded.Search, "Search", { searching = true }, 44.dp)
                     }
                     Box(Modifier.align(Alignment.CenterEnd)) {
                         ThemedButton(settings.playerStyle, Icons.Rounded.Settings, "Settings", onDashboard, 44.dp)
@@ -192,7 +196,6 @@ fun LibraryScreen(
                     ThemedButton(settings.playerStyle, Icons.Rounded.Settings, "Settings", onDashboard, 44.dp)
                 }
             }
-            if (group == null) SearchPill(songs.size) { searching = true }
         }
 
         val browsing = hasAccess && !(scanning && all.isEmpty())
@@ -445,43 +448,85 @@ private fun SongRow(
     artwork: Boolean,
     query: String = "",
 ) {
-    val mark = SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.ExtraBold)
+    val c = MaterialTheme.colorScheme
+    val mark = SpanStyle(color = c.primary, fontWeight = FontWeight.ExtraBold)
     val vibe = LocalVibe.current
-    val pad = if (vibe.compact) 4.dp else 8.dp
+    val pad = if (vibe.compact) 5.dp else 9.dp
+    val radius = vibe.radius.coerceAtMost(28)
     Row(
         Modifier.fillMaxWidth()
             .appear()
-            .padding(horizontal = 12.dp, vertical = pad / 2)
-            .vibeSurface(vibe.radius.coerceAtMost(28))
-            .then(if (current) Modifier.nowPlaying(playing, vibe.radius.coerceAtMost(28)) else Modifier)
+            .padding(horizontal = 12.dp, vertical = if (vibe.compact) 3.dp else 5.dp)
+            .vibeSurface(radius)
+            // A soft wash of the accent colour behind the cover, stronger on the playing track.
+            .background(Brush.horizontalGradient(listOf(c.primary.copy(alpha = if (current) 0.26f else 0.09f), Color.Transparent)))
+            .then(if (current) Modifier.nowPlaying(playing, radius) else Modifier)
             .combinedClickable(onClick = onClick, onLongClick = onMenu)
-            .padding(start = 8.dp, top = pad, bottom = pad),
+            .padding(start = pad, top = pad, bottom = pad, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val cover = Modifier.size(if (vibe.compact) 40.dp else 54.dp).clip(RoundedCornerShape((vibe.radius / 2).dp))
+        val coverShape = RoundedCornerShape((vibe.radius * 2 / 3).coerceAtMost(20).dp)
         if (artwork || current) {
-            Box(cover) {
+            Box(
+                Modifier.size(if (vibe.compact) 44.dp else 62.dp)
+                    .clip(coverShape)
+                    .border(1.dp, c.primary.copy(alpha = if (current) 0.9f else 0.35f), coverShape),
+            ) {
                 if (artwork) Artwork(song.uri, Modifier.fillMaxSize(), size = 128)
                 if (current) PlayingBars(playing, Modifier.fillMaxSize())
             }
         }
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+        Column(
+            Modifier.weight(1f).padding(horizontal = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (vibe.compact) 1.dp else 3.dp),
+        ) {
             Text(
                 highlighted(song.title, query, mark),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                color = if (current) MaterialTheme.colorScheme.primary else Color.Unspecified,
-                style = MaterialTheme.typography.titleSmall,
+                color = if (current) c.primary else Color.Unspecified,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
             )
             Text(
-                highlighted("${unknownArtist(song.artist)} • ${formatTime(song.duration)}", query, mark),
+                highlighted(unknownArtist(song.artist), query, mark),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = c.onSurfaceVariant,
             )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                InfoChip(Icons.Rounded.Schedule, formatTime(song.duration))
+                // The album takes what is left of the line.
+                if (!vibe.compact) InfoChip(Icons.Rounded.Album, unknownAlbum(song.album), Modifier.weight(1f, fill = false), query, mark)
+            }
         }
-        IconButton(onMenu) { Icon(Icons.Rounded.MoreVert, "More") }
+        IconButton(onMenu) { Icon(Icons.Rounded.MoreVert, "More", tint = c.onSurfaceVariant) }
+    }
+}
+
+/** A small rounded label with one detail of a track. */
+@Composable
+private fun InfoChip(
+    icon: ImageVector,
+    text: String,
+    modifier: Modifier = Modifier,
+    query: String = "",
+    mark: SpanStyle = SpanStyle(),
+) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        modifier.clip(CircleShape).background(c.primary.copy(alpha = 0.13f)).padding(horizontal = 8.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(icon, null, Modifier.size(12.dp), tint = c.primary)
+        Text(
+            highlighted(text, query, mark),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.labelSmall,
+            color = c.onSurfaceVariant,
+        )
     }
 }
 
