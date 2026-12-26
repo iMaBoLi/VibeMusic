@@ -178,16 +178,11 @@ fun LibraryScreen(
         } else {
             if (group == null) {
                 // One row: search at the start, the name in the middle of the screen, settings at the end.
-                Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
-                    Box(Modifier.align(Alignment.Center).padding(horizontal = 52.dp)) {
-                        AppTitle(settings.titleStyle, Modifier.clickable { onSheet(Sheet.TitleStyles) })
-                    }
-                    Box(Modifier.align(Alignment.CenterStart)) {
-                        ThemedButton(settings.playerStyle, Icons.Rounded.Search, "Search", { searching = true }, 44.dp)
-                    }
-                    Box(Modifier.align(Alignment.CenterEnd)) {
-                        ThemedButton(settings.playerStyle, Icons.Rounded.Settings, "Settings", onDashboard, 44.dp)
-                    }
+                HomeHeader(
+                    start = { ThemedButton(settings.playerStyle, Icons.Rounded.Search, "Search", { searching = true }, 44.dp) },
+                    end = { ThemedButton(settings.playerStyle, Icons.Rounded.Settings, "Settings", onDashboard, 44.dp) },
+                ) {
+                    AppTitle(settings.titleStyle, Modifier.clickable { onSheet(Sheet.TitleStyles) })
                 }
             } else {
                 Row(
@@ -625,7 +620,7 @@ private fun Playlists(model: MainViewModel, user: UserData, onGroup: (Group) -> 
             EntryRow(Icons.Rounded.NewReleases, "Recently added", smart) { onGroup(Group.RecentlyAdded) }
             EntryRow(Icons.Rounded.Whatshot, "Most played", smart) { onGroup(Group.MostPlayed) }
             EntryRow(Icons.Rounded.History, "Recently played", smart) { onGroup(Group.RecentlyPlayed) }
-            EntryRow(Icons.Rounded.Add, "New playlist", "") { creating = true }
+            NewPlaylistCard { creating = true }
         }
         items(user.playlists) { p ->
             EntryRow(Icons.AutoMirrored.Rounded.PlaylistPlay, p.name, "${p.songIds.size} songs") {
