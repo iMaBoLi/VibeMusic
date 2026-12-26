@@ -19,6 +19,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -195,6 +198,113 @@ fun AppTitle(style: TitleStyle, modifier: Modifier = Modifier) {
                     style = base.copy(color = c.onPrimary, fontWeight = FontWeight.Light),
                     maxLines = 1,
                 )
+            }
+            TitleStyle.SUNSET -> name(
+                base.copy(
+                    brush = Brush.horizontalGradient(listOf(Color(0xFFF97316), Color(0xFFEC4899), Color(0xFF8B5CF6))),
+                    shadow = Shadow(Color(0x66EC4899), Offset(0f, 6f), 14f),
+                    fontSize = 27.sp,
+                    fontWeight = FontWeight.Black,
+                ),
+            )
+            TitleStyle.FIRE -> name(
+                base.copy(
+                    brush = Brush.verticalGradient(listOf(Color(0xFFF59E0B), Color(0xFFF97316), Color(0xFFDC2626))),
+                    shadow = Shadow(Color(0xFFFF6B00), Offset(0f, -2f), 10f + 12f * abs(sin(time * 4 * PI.toFloat()))),
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Black,
+                ),
+            )
+            TitleStyle.ICE -> name(
+                base.copy(
+                    brush = Brush.verticalGradient(listOf(Color(0xFF67E8F9), Color(0xFF38BDF8), Color(0xFF2563EB))),
+                    shadow = Shadow(Color(0xFF7DD3FC), blurRadius = 18f),
+                    letterSpacing = 2.sp,
+                ),
+            )
+            TitleStyle.GOLD -> name(
+                base.copy(
+                    brush = Brush.linearGradient(
+                        listOf(Color(0xFFA16207), Color(0xFFF59E0B), Color(0xFFFDE68A), Color(0xFFF59E0B), Color(0xFFA16207)),
+                        Offset(time * 600f, 0f), Offset(time * 600f + 600f, 90f), TileMode.Repeated,
+                    ),
+                    fontFamily = FontFamily.Serif,
+                    fontSize = 27.sp,
+                ),
+            )
+            TitleStyle.CHROME -> {
+                val shape = RoundedCornerShape(12.dp)
+                Box(Modifier.background(Color(0xFF111827), shape).padding(horizontal = 14.dp, vertical = 4.dp)) {
+                    name(
+                        base.copy(
+                            brush = Brush.verticalGradient(
+                                0f to Color.White, 0.5f to Color(0xFFCBD5E1), 0.52f to Color(0xFF64748B), 1f to Color(0xFFE2E8F0),
+                            ),
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 1.sp,
+                        ),
+                    )
+                }
+            }
+            TitleStyle.CANDY -> Row {
+                val colors = listOf(Color(0xFFEC4899), Color(0xFFF97316), Color(0xFFEAB308), Color(0xFF22C55E), Color(0xFF3B82F6), Color(0xFF8B5CF6))
+                NAME.forEachIndexed { i, ch ->
+                    Text(
+                        ch.toString(),
+                        Modifier.graphicsLayer { rotationZ = if (i % 2 == 0) -8f else 8f },
+                        style = base.copy(color = colors[i % colors.size], fontSize = 26.sp, fontWeight = FontWeight.Black),
+                    )
+                }
+            }
+            TitleStyle.VINYL -> Row(verticalAlignment = Alignment.CenterVertically) {
+                // A record that turns, with a light streak on it.
+                Box(
+                    Modifier.size(30.dp).graphicsLayer { rotationZ = time * 360f }
+                        .background(Brush.sweepGradient(listOf(Color(0xFF111111), Color(0xFF555555), Color(0xFF111111), Color(0xFF111111))), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { Box(Modifier.size(11.dp).background(moving(), CircleShape)) }
+                name(base.copy(color = c.onBackground), Modifier.padding(start = 8.dp))
+            }
+            TitleStyle.CYBER -> {
+                val shape = CutCornerShape(topStart = 12.dp, bottomEnd = 12.dp)
+                Box(
+                    Modifier.background(Color(0xFF0B1020), shape).border(1.5.dp, Color(0xFF22D3EE), shape)
+                        .padding(horizontal = 14.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        NAME.uppercase(),
+                        style = base.copy(
+                            color = Color(0xFF67E8F9), shadow = Shadow(Color(0xFFF0ABFC), Offset(3f, 2f), 1f),
+                            fontFamily = FontFamily.Monospace, fontSize = 19.sp,
+                        ),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+            TitleStyle.SIGNATURE -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                name(base.copy(brush = moving(), fontFamily = FontFamily.Cursive, fontSize = 34.sp, fontWeight = FontWeight.Bold))
+                Box(
+                    Modifier.width(110.dp).height(2.dp)
+                        .background(Brush.horizontalGradient(listOf(Color.Transparent, c.primary, Color.Transparent))),
+                )
+            }
+            TitleStyle.GALAXY -> {
+                val shape = RoundedCornerShape(50)
+                Box(
+                    Modifier.background(Brush.horizontalGradient(listOf(Color(0xFF1E1B4B), Color(0xFF581C87), Color(0xFF0F172A))), shape)
+                        .drawBehind {
+                            repeat(14) { i ->
+                                val twinkle = abs(sin((time + i * 0.17f) * PI.toFloat()))
+                                drawCircle(
+                                    Color.White.copy(alpha = 0.25f + 0.65f * twinkle),
+                                    radius = (0.6f + i % 3 * 0.4f).dp.toPx(),
+                                    center = Offset(size.width * ((i * 0.37f + 0.05f) % 1f), size.height * ((i * 0.61f + 0.12f) % 1f)),
+                                )
+                            }
+                        }
+                        .padding(horizontal = 18.dp, vertical = 5.dp),
+                ) { name(base.copy(color = Color.White, shadow = Shadow(Color(0xFFC084FC), blurRadius = 14f))) }
             }
         }
     }

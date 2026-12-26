@@ -85,7 +85,7 @@ private enum class Section(val group: String, val title: String, val icon: Image
 /** What the list shows under each section, so current values are visible without opening it. */
 private fun Section.summary(s: Settings): String = when (this) {
     Section.LOOK -> "${playerStyleName(s.playerStyle)} theme, text ${(s.fontScale * 100).roundToInt()}%"
-    Section.HOME -> "Opens on ${TabNames[s.startTab]}, app name and emoji"
+    Section.HOME -> "Opens on ${TabNames[s.startTab]}, app name"
     Section.PLAYER -> "Floating bar, visualizer, gestures"
     Section.PLAYBACK -> english("Speed %.2fx", s.speed) + if (s.rememberQueue) ", resumes queue" else ""
     Section.EQUALIZER -> if (s.eqEnabled) "On" else "Off"
@@ -285,7 +285,6 @@ private fun HomeSettings(model: MainViewModel, s: Settings) {
         Toggle("Play all and Shuffle buttons", s.playButtons) { v -> edit { it.copy(playButtons = v) } }
     }
     Card("App name") { TitleStylesContent(model) }
-    Card("Emoji beside the name") { TitleEmojiContent(model) }
 }
 
 @Composable

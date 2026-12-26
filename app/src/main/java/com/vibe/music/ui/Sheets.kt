@@ -65,7 +65,6 @@ import kotlinx.coroutines.delay
 sealed interface Sheet {
     data object Queue : Sheet
     data object TitleStyles : Sheet
-    data object TitleEmoji : Sheet
     data object Sleep : Sheet
     data object Speed : Sheet
     data object LyricsSheet : Sheet
@@ -124,7 +123,6 @@ fun SheetHost(model: MainViewModel, sheet: Sheet, onDismiss: () -> Unit) {
             when (sheet) {
                 Sheet.Queue -> QueueContent(model)
                 Sheet.TitleStyles -> TitleStylesContent(model)
-                Sheet.TitleEmoji -> TitleEmojiContent(model)
                 Sheet.Sleep -> SleepContent()
                 Sheet.Speed -> SpeedControls(model)
                 Sheet.LyricsSheet -> LyricsContent(model)

@@ -23,7 +23,6 @@ object Codec {
         .put("virtualizer", s.virtualizer).put("loudness", s.loudness)
         .put("minDurationSec", s.minDurationSec).put("hiddenFolders", JSONArray(s.hiddenFolders.toList()))
         .put("sortBy", s.sortBy.name).put("sortDescending", s.sortDescending)
-        .put("titleEmoji", s.titleEmoji)
         .put("playerMotion", s.playerMotion).put("miniProgress", s.miniProgress).put("playButtons", s.playButtons)
         .put("tabEmojis", s.tabEmojis).put("tabNames", s.tabNames).put("startTab", s.startTab)
         .put("listArtwork", s.listArtwork).put("swipeGestures", s.swipeGestures)
@@ -56,7 +55,6 @@ object Codec {
         hiddenFolders = o.optJSONArray("hiddenFolders")?.strings()?.toSet() ?: d.hiddenFolders,
         sortBy = o.enum("sortBy", d.sortBy),
         sortDescending = o.optBoolean("sortDescending", d.sortDescending),
-        titleEmoji = o.optString("titleEmoji", d.titleEmoji),
         playerMotion = o.optBoolean("playerMotion", d.playerMotion),
         miniProgress = o.optBoolean("miniProgress", d.miniProgress),
         playButtons = o.optBoolean("playButtons", d.playButtons),

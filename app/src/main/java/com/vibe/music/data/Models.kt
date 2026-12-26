@@ -25,7 +25,7 @@ enum class PlayerStyle {
 }
 enum class VisualizerStyle { BARS, WAVE, RADIAL }
 /** How the app name at the top of the home page is drawn. */
-enum class TitleStyle { GRADIENT, NEON, OUTLINE, BADGE, RETRO, TYPEWRITER, WAVE, SPACED, CAPSULE, AURORA, SHIMMER, GLITCH, EXTRUDED, BOUNCE, EQUALIZER, STACKED, DUO }
+enum class TitleStyle { GRADIENT, NEON, OUTLINE, BADGE, RETRO, TYPEWRITER, WAVE, SPACED, CAPSULE, AURORA, SHIMMER, GLITCH, EXTRUDED, BOUNCE, EQUALIZER, STACKED, DUO, SUNSET, FIRE, ICE, GOLD, CHROME, CANDY, VINYL, CYBER, SIGNATURE, GALAXY }
 
 data class Settings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -54,8 +54,6 @@ data class Settings(
     val hiddenFolders: Set<String> = emptySet(),
     val sortBy: SortBy = SortBy.TITLE,
     val sortDescending: Boolean = false,
-    /** Emoji beside the app name; blank follows the theme. */
-    val titleEmoji: String = "",
     val playerMotion: Boolean = true,
     val miniProgress: Boolean = true,
     val playButtons: Boolean = true,

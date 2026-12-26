@@ -166,14 +166,19 @@ fun LibraryScreen(
         if (searching) {
             SearchField(query, { query = it }, { model.store.addSearch(query) }) { closeSearch() }
         } else {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (group == null) {
-                    // The name has its own row, so the buttons sit alone at the end of this one.
-                    Spacer(Modifier.weight(1f))
-                } else {
+            if (group == null) {
+                // One row: the name in the middle of the screen, settings at the end.
+                Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+                    Box(Modifier.align(Alignment.Center).padding(horizontal = 52.dp)) {
+                        AppTitle(settings.titleStyle, Modifier.clickable { onSheet(Sheet.TitleStyles) })
+                    }
+                    IconButton(onDashboard, Modifier.align(Alignment.CenterEnd)) { Icon(Icons.Rounded.Settings, "Settings") }
+                }
+            } else {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     IconButton({ onGroup(null) }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
                     Text(
                         group.title(user),
@@ -182,17 +187,7 @@ fun LibraryScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                }
-                IconButton(onDashboard) { Icon(Icons.Rounded.Settings, "Settings") }
-            }
-            if (group == null) {
-                Row(
-                    Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TitleEmojiButton(settings) { onSheet(Sheet.TitleEmoji) }
-                    AppTitle(settings.titleStyle, Modifier.padding(start = 10.dp).clickable { onSheet(Sheet.TitleStyles) })
+                    IconButton(onDashboard) { Icon(Icons.Rounded.Settings, "Settings") }
                 }
             }
             if (group == null) SearchPill(songs.size) { searching = true }
