@@ -3,7 +3,7 @@
 An offline music player for Android, built with Kotlin, Jetpack Compose and Media3.
 No ads, no account and no internet permission.
 
-**Version:** 1.1.0 (versionCode 8) · **Minimum Android:** 6.0 (API 23) · **Application ID:** `com.vibe.music`
+**Version:** 1.2.0 (versionCode 9) · **Minimum Android:** 6.0 (API 23) · **Application ID:** `com.vibe.music`
 
 ## Features
 
@@ -27,7 +27,7 @@ No ads, no account and no internet permission.
 - Sleep timer (minutes or end of track)
 - Speed and pitch control, skip silence
 - Pause when headphones are unplugged
-- Equalizer, bass boost, virtualizer and loudness (depending on the device)
+- Equalizer with presets, live band bars, bass boost, virtualizer and loudness, opened from the player (depending on the device)
 
 ### Player
 - The player follows the app theme, with its own cover, seek bar, icons and button animations
@@ -38,8 +38,7 @@ No ads, no account and no internet permission.
 ### Appearance
 - Eighteen themes for the whole app, player and widgets: Glass, Vinyl, Cassette, Immersive, Neon, Minimal, Aurora, Synthwave, Ocean, Sakura, Royal Gold, Matrix, Sunset, Forest, Ice, Lava, Galaxy, Candy
 - Every theme has its own animated tab emojis
-- A changeable music emoji beside the app name
-- Seventeen styles for the app name, centred on the home page; tap it to change it
+- Twenty-seven styles for the app name, shown on the home page and in the player; tap it on the home page to change it
 - Glass theme: ten color palettes, including system colors (Android 12+) and album art colors
 - Glass theme: five app styles: Glass, Solid, Neon, Soft, Minimal
 - Light, dark, system and pure black AMOLED modes
@@ -59,7 +58,7 @@ Widgets take the colors and shape of the chosen theme.
 ### Settings
 - Statistics: songs, plays, minutes listened and favorites
 - All settings in one list, with the current value under each section
-- Home page: start tab, tab emojis and names, cover art, play buttons, app name and emoji
+- Home page: start tab, tab emojis and names, cover art, play buttons, app name
 - Floating player motion and progress line; cover gestures and double-tap jump
 - Resume on start and search history switches; reset all settings
 - Backup and restore of settings, favorites and playlists
@@ -96,7 +95,7 @@ With the tools already installed (JDK 17, Android SDK 35 and Gradle 8.9):
 gradle assembleRelease
 ```
 
-Output: `app/build/outputs/apk/release/VibeMusic-v1.1.0-release.apk`
+Output: `app/build/outputs/apk/release/VibeMusic-v1.2.0-release.apk`
 
 ### Release signing
 Without your own key, the APK is signed with the debug key. That key differs between machines, so a new build will not install over an older one.

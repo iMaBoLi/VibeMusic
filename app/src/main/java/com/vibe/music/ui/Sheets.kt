@@ -67,6 +67,7 @@ sealed interface Sheet {
     data object TitleStyles : Sheet
     data object Sleep : Sheet
     data object Speed : Sheet
+    data object Equalizer : Sheet
     data object LyricsSheet : Sheet
     data class AddToPlaylist(val songId: String) : Sheet
     data class Details(val song: Song) : Sheet
@@ -125,6 +126,12 @@ fun SheetHost(model: MainViewModel, sheet: Sheet, onDismiss: () -> Unit) {
                 Sheet.TitleStyles -> TitleStylesContent(model)
                 Sheet.Sleep -> SleepContent()
                 Sheet.Speed -> SpeedControls(model)
+                Sheet.Equalizer -> {
+                    val settings by model.store.settings.collectAsState()
+                    Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
+                        EqualizerSettings(model, settings)
+                    }
+                }
                 Sheet.LyricsSheet -> LyricsContent(model)
                 is Sheet.AddToPlaylist -> AddContent(model, sheet.songId, onDismiss)
                 is Sheet.Details -> DetailsContent(sheet.song)

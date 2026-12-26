@@ -91,6 +91,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.rounded.Equalizer
 import com.vibe.music.MainViewModel
 import com.vibe.music.data.PlayerStyle
 import com.vibe.music.playback.PlayerState
@@ -386,15 +387,16 @@ private fun PlayerBody(
             Row(Modifier.fillMaxWidth().then(bar).padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                 ThemedButton(
                     style, if (favorite) icons.liked else icons.notLiked, "Favorite",
-                    { model.store.toggleFavorite(track.id) }, 46.dp, on = favorite,
+                    { model.store.toggleFavorite(track.id) }, 44.dp, on = favorite,
                 )
                 if (song != null) {
-                    ThemedButton(style, icons.addToList, "Add to playlist", { onSheet(Sheet.AddToPlaylist(song.id)) }, 46.dp)
+                    ThemedButton(style, icons.addToList, "Add to playlist", { onSheet(Sheet.AddToPlaylist(song.id)) }, 44.dp)
                 }
-                ThemedButton(style, icons.lyrics, "Lyrics", { onSheet(Sheet.LyricsSheet) }, 46.dp)
-                ThemedButton(style, icons.queue, "Queue", { onSheet(Sheet.Queue) }, 46.dp)
-                ThemedButton(style, icons.sleep, "Sleep timer", { onSheet(Sheet.Sleep) }, 46.dp)
-                ThemedButton(style, icons.speed, "Speed", { onSheet(Sheet.Speed) }, 46.dp)
+                ThemedButton(style, icons.lyrics, "Lyrics", { onSheet(Sheet.LyricsSheet) }, 44.dp)
+                ThemedButton(style, icons.queue, "Queue", { onSheet(Sheet.Queue) }, 44.dp)
+                ThemedButton(style, icons.sleep, "Sleep timer", { onSheet(Sheet.Sleep) }, 44.dp)
+                ThemedButton(style, icons.speed, "Speed", { onSheet(Sheet.Speed) }, 44.dp)
+                ThemedButton(style, Icons.Rounded.Equalizer, "Equalizer", { onSheet(Sheet.Equalizer) }, 44.dp, on = settings.eqEnabled)
             }
         }
     }

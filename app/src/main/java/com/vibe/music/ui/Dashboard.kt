@@ -30,7 +30,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Palette as PaletteIcon
@@ -61,6 +60,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import com.vibe.music.MainViewModel
 import com.vibe.music.data.AppStyle
 import com.vibe.music.data.Palette
@@ -76,7 +80,6 @@ private enum class Section(val group: String, val title: String, val icon: Image
     HOME("Appearance", "Home page", Icons.Rounded.Home),
     PLAYER("Music", "Player", Icons.Rounded.PlayCircle),
     PLAYBACK("Music", "Playback", Icons.Rounded.Speed),
-    EQUALIZER("Music", "Equalizer and effects", Icons.Rounded.Equalizer),
     LIBRARY("Data", "Library and search", Icons.Rounded.LibraryMusic),
     BACKUP("Data", "Backup and reset", Icons.Rounded.Backup),
     ABOUT("Data", "About", Icons.Rounded.Info),
@@ -88,7 +91,6 @@ private fun Section.summary(s: Settings): String = when (this) {
     Section.HOME -> "Opens on ${TabNames[s.startTab]}, app name"
     Section.PLAYER -> "Floating bar, visualizer, gestures"
     Section.PLAYBACK -> english("Speed %.2fx", s.speed) + if (s.rememberQueue) ", resumes queue" else ""
-    Section.EQUALIZER -> if (s.eqEnabled) "On" else "Off"
     Section.LIBRARY -> "Hidden folders: ${s.hiddenFolders.size}, rescan"
     Section.BACKUP -> "Save, restore, reset"
     Section.ABOUT -> "Version, developer and links"
@@ -118,7 +120,6 @@ fun Dashboard(model: MainViewModel, onClose: () -> Unit) {
                     Section.HOME -> HomeSettings(model, settings)
                     Section.PLAYER -> PlayerSettings(model, settings)
                     Section.PLAYBACK -> Playback(model, settings)
-                    Section.EQUALIZER -> EqualizerSettings(model, settings)
                     Section.LIBRARY -> LibrarySettings(model, settings)
                     Section.BACKUP -> Backup(model)
                     Section.ABOUT -> About()
@@ -342,10 +343,14 @@ private fun Playback(model: MainViewModel, s: Settings) {
 }
 
 @Composable
-private fun EqualizerSettings(model: MainViewModel, s: Settings) {
+fun EqualizerSettings(model: MainViewModel, s: Settings) {
     val info by AudioEffects.info.collectAsState()
     Card("Equalizer") {
         Toggle("Enabled", s.eqEnabled) { v -> model.store.edit { it.copy(eqEnabled = v) } }
+        EqCurve(info.frequencies.size, s.eqLevels, info.min, info.max, s.eqEnabled)
+        OutlinedButton({
+            model.store.edit { it.copy(eqLevels = List(info.frequencies.size) { 0 }, bassBoost = 0, virtualizer = 0, loudness = 0) }
+        }) { Text("Reset") }
         if (info.frequencies.isEmpty()) {
             Text("No equalizer on this device, or the player is not ready yet.")
         } else {
@@ -383,6 +388,27 @@ private fun EqualizerSettings(model: MainViewModel, s: Settings) {
         }
         Range("Loudness", s.loudness.toFloat(), 0f..1500f, english("%.1f dB", s.loudness / 100f)) { v ->
             model.store.edit { it.copy(loudness = v.roundToInt()) }
+        }
+    }
+}
+
+/** The band levels as bars in the theme colours. */
+@Composable
+private fun EqCurve(bands: Int, levels: List<Int>, min: Int, max: Int, enabled: Boolean) {
+    val c = MaterialTheme.colorScheme
+    Canvas(Modifier.fillMaxWidth().height(72.dp)) {
+        if (bands == 0 || max <= min) return@Canvas
+        val slot = size.width / bands
+        val width = slot * 0.45f
+        repeat(bands) { i ->
+            val part = ((levels.getOrElse(i) { 0 } - min).toFloat() / (max - min)).coerceIn(0.04f, 1f)
+            drawRoundRect(
+                Brush.verticalGradient(listOf(c.primary, c.tertiary)),
+                topLeft = Offset(i * slot + (slot - width) / 2, size.height * (1 - part)),
+                size = Size(width, size.height * part),
+                cornerRadius = CornerRadius(width / 2),
+                alpha = if (enabled) 1f else 0.35f,
+            )
         }
     }
 }
