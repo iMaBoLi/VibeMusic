@@ -2,6 +2,7 @@
 #   powershell -ExecutionPolicy Bypass -File build-apk.ps1
 # Run it again after a project update: it pulls the new source and rebuilds, without downloading the tools again.
 # No administrator rights are needed: every tool is a portable copy inside one folder.
+# Java, the Android SDK and Gradle that are already on this computer are used instead of new downloads.
 # This file stays pure ASCII, because Windows PowerShell misreads UTF-8 files without a BOM.
 
 # Everything runs inside one block, so "irm ... | iex" leaves nothing behind in the PowerShell window.
@@ -126,6 +127,37 @@
         [IO.Compression.ZipFile]::ExtractToDirectory($Zip, $Destination)
     }
 
+    # Folders close to the project, where tools from earlier manual builds may be.
+    function Get-NearbyFolders([string]$Project) {
+        if (-not (Test-Path -LiteralPath $Project)) { return }
+        foreach ($root in $Project, (Split-Path -Parent $Project)) {
+            # The whole user profile or a drive is too big to search.
+            if ($root -and $root -ne $env:USERPROFILE -and $root -ne [IO.Path]::GetPathRoot($root)) {
+                $root
+                Get-ChildItem -LiteralPath $root -Directory -Recurse -Depth 2 -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
+            }
+        }
+    }
+
+    # Java 17 to 21 with a compiler.
+    function Test-Jdk([string]$Folder) {
+        if (-not $Folder -or -not (Test-Path -LiteralPath (Join-Path $Folder 'bin\javac.exe'))) { return $false }
+        if (-not (Test-Path -LiteralPath (Join-Path $Folder 'bin\jlink.exe'))) { return $false }
+        $release = Join-Path $Folder 'release'
+        if (-not (Test-Path -LiteralPath $release)) { return $false }
+        $match = Select-String -LiteralPath $release -Pattern '^JAVA_VERSION="(\d+)' | Select-Object -First 1
+        if (-not $match) { return $false }
+        $major = [int]$match.Matches[0].Groups[1].Value
+        return ($major -ge 17 -and $major -le 21)
+    }
+
+    # Gradle 8.9 or a later 8.x.
+    function Test-Gradle([string]$Folder) {
+        if (-not $Folder -or -not (Test-Path -LiteralPath (Join-Path $Folder 'bin\gradle.bat'))) { return $false }
+        $jar = Get-ChildItem -Path (Join-Path $Folder 'lib\gradle-core-8.*.jar') -ErrorAction SilentlyContinue | Select-Object -First 1
+        return [bool]($jar -and $jar.Name -match '^gradle-core-8\.(\d+)' -and [int]$Matches[1] -ge 9)
+    }
+
     # The environment is restored at the end, so the user's PowerShell window is left as it was.
     $saved = @{}
     foreach ($name in 'PATH', 'JAVA_HOME', 'ANDROID_HOME', 'ANDROID_SDK_ROOT', 'ANDROID_USER_HOME', 'GRADLE_USER_HOME', 'GRADLE_OPTS', 'TEMP', 'TMP') {
@@ -147,8 +179,7 @@
         } else {
             $toolsDir = Join-Path "$env:SystemDrive\" 'vibemusic-build'
         }
-        $sdk = if ($env:ANDROID_HOME -and (Test-Ascii $env:ANDROID_HOME)) { $env:ANDROID_HOME } else { Join-Path $toolsDir 'android-sdk' }
-        New-Item -ItemType Directory -Force -Path $toolsDir, $sdk | Out-Null
+        New-Item -ItemType Directory -Force -Path $toolsDir | Out-Null
         if (-not $asciiProfile) {
             $env:GRADLE_USER_HOME = Join-Path $toolsDir 'gradle-home'
             $env:ANDROID_USER_HOME = Join-Path $toolsDir 'android-user'
@@ -169,16 +200,42 @@
         $freeGb = [Math]::Round($drive.AvailableFreeSpace / 1GB, 1)
         Write-Host ''
         Write-Host ("  Windows {0} - {1} CPU - {2} GB RAM - {3} GB free" -f [Environment]::OSVersion.Version, $cpus, [Math]::Round($ram / 1024, 1), $freeGb) -ForegroundColor DarkGray
-        if (-not (Test-Path -LiteralPath (Join-Path $sdk 'platforms')) -and $freeGb -lt 6) {
-            throw 'About 6 GB of free disk space is needed for the first build.'
+        if ($freeGb -lt 6) {
+            Write-Host '  [!] Less than 6 GB free: downloading missing tools may fail.' -ForegroundColor Yellow
         }
 
+        # Where the project is: the script's folder, the current folder, or an earlier manual copy.
+        $documents = [Environment]::GetFolderPath('MyDocuments')
+        $base = if ($asciiProfile) { $env:USERPROFILE } else { $toolsDir }
+        $candidates = @(
+            $env:PROJECT_DIR
+            if ($ScriptFile) { Split-Path -Parent $ScriptFile }
+            (Get-Location).ProviderPath
+            if ($documents) { Join-Path $documents 'Projects\VibeMusic' }
+        )
+        $project = $candidates | Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $_ 'app\build.gradle.kts')) } | Select-Object -First 1
+        if (-not $project) { $project = Join-Path $base 'VibeMusic' }
+        Write-Host "  Project: $project" -ForegroundColor DarkGray
+        $nearby = @(Get-NearbyFolders $project)
+
         Show-Step 'Java 17'
-        $jdk = Join-Path $toolsDir 'jdk-17'
-        $javac = Join-Path $jdk 'bin\javac.exe'
-        if (Test-Path -LiteralPath $javac) {
-            Show-Ok 'Already installed'
+        $ownJdk = Join-Path $toolsDir 'jdk-17'
+        $onPath = Get-Command javac.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        $candidates = @(
+            $ownJdk
+            $env:JAVA_HOME
+            if ($onPath) { Split-Path -Parent (Split-Path -Parent $onPath.Source) }
+            foreach ($pattern in "$env:ProgramFiles\Eclipse Adoptium\*", "$env:ProgramFiles\Java\*", "$env:ProgramFiles\Microsoft\jdk*",
+                "$env:ProgramFiles\Android\Android Studio\jbr", "$env:USERPROFILE\.jdks\*", "$env:USERPROFILE\.gradle\jdks\*") {
+                Get-Item -Path $pattern -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
+            }
+            $nearby
+        )
+        $jdk = $candidates | Where-Object { Test-Jdk $_ } | Select-Object -First 1
+        if ($jdk) {
+            Show-Ok "Using $jdk"
         } else {
+            $jdk = $ownJdk
             $zip = Join-Path $toolsDir 'jdk.zip'
             $unpacked = Join-Path $toolsDir 'jdk-unpack'
             Get-Download 'Downloading Java 17 (Eclipse Temurin)' $JdkUrl $zip
@@ -212,60 +269,108 @@
         }
 
         Show-Step 'Android SDK'
+        $platformPath = 'platforms\' + $Platform.Split(';')[1]
+        $buildToolsPath = 'build-tools\' + $BuildTools.Split(';')[1]
+        # local.properties wins over the environment, so it is checked first.
+        $localSdk = $null
+        $localProperties = Join-Path $project 'local.properties'
+        if (Test-Path -LiteralPath $localProperties) {
+            $match = Select-String -LiteralPath $localProperties -Pattern '^\s*sdk\.dir\s*=\s*(.+?)\s*$' | Select-Object -First 1
+            # The file escapes ":" and "\" with a backslash.
+            if ($match) { $localSdk = $match.Matches[0].Groups[1].Value -replace '\\(.)', '$1' }
+        }
+        $candidates = @(
+            $localSdk
+            $env:ANDROID_HOME
+            $env:ANDROID_SDK_ROOT
+            Join-Path $toolsDir 'android-sdk'
+            Join-Path $env:LOCALAPPDATA 'Android\Sdk'
+            "$env:SystemDrive\Android\Sdk"
+            "$env:SystemDrive\Android"
+            $nearby
+        )
+        $sdks = @($candidates | Where-Object {
+                $_ -and (Test-Ascii $_) -and ((Test-Path -LiteralPath (Join-Path $_ 'platforms')) -or (Test-Path -LiteralPath (Join-Path $_ 'cmdline-tools')))
+            })
+        # A complete SDK first, then an incomplete one that only needs the missing parts.
+        $sdk = $sdks | Where-Object { (Test-Path -LiteralPath (Join-Path $_ $platformPath)) -and (Test-Path -LiteralPath (Join-Path $_ $buildToolsPath)) } | Select-Object -First 1
+        $complete = [bool]$sdk
+        if (-not $sdk) { $sdk = $sdks | Select-Object -First 1 }
+        if (-not $sdk) { $sdk = Join-Path $toolsDir 'android-sdk' }
+        New-Item -ItemType Directory -Force -Path $sdk | Out-Null
         $env:ANDROID_HOME = $sdk
         $env:ANDROID_SDK_ROOT = $sdk
-        $sdkmanager = Join-Path $sdk 'cmdline-tools\latest\bin\sdkmanager.bat'
-        if (-not (Test-Path -LiteralPath $sdkmanager)) {
-            $zip = Join-Path $toolsDir 'cmdline-tools.zip'
-            $unpacked = Join-Path $toolsDir 'cmdline-unpack'
-            Get-Download 'Downloading the command line tools' "https://dl.google.com/android/repository/$CmdlineToolsZip" $zip
-            Expand-Zip $zip $unpacked
-            $tools = Join-Path $sdk 'cmdline-tools'
-            if (Test-Path -LiteralPath $tools) { Remove-Item -LiteralPath $tools -Recurse -Force }
-            New-Item -ItemType Directory -Force -Path $tools | Out-Null
-            Move-Item -LiteralPath (Join-Path $unpacked 'cmdline-tools') -Destination (Join-Path $tools 'latest')
-            Remove-Item -LiteralPath $unpacked, $zip -Recurse -Force
-        }
-        $platformDir = Join-Path $sdk ('platforms\' + $Platform.Split(';')[1])
-        $buildToolsDir = Join-Path $sdk ('build-tools\' + $BuildTools.Split(';')[1])
-        if ((Test-Path -LiteralPath (Join-Path $sdk 'platform-tools')) -and (Test-Path -LiteralPath $platformDir) -and (Test-Path -LiteralPath $buildToolsDir)) {
-            Show-Ok 'Already installed'
+        if ($complete) {
+            Show-Ok "Using $sdk"
         } else {
+            $found = Get-Item -Path (Join-Path $sdk 'cmdline-tools\*\bin\sdkmanager.bat') -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($found) {
+                $sdkmanager = $found.FullName
+            } else {
+                $zip = Join-Path $toolsDir 'cmdline-tools.zip'
+                $unpacked = Join-Path $toolsDir 'cmdline-unpack'
+                Get-Download 'Downloading the command line tools' "https://dl.google.com/android/repository/$CmdlineToolsZip" $zip
+                Expand-Zip $zip $unpacked
+                $tools = Join-Path $sdk 'cmdline-tools'
+                New-Item -ItemType Directory -Force -Path $tools | Out-Null
+                $latest = Join-Path $tools 'latest'
+                if (Test-Path -LiteralPath $latest) { Remove-Item -LiteralPath $latest -Recurse -Force }
+                Move-Item -LiteralPath (Join-Path $unpacked 'cmdline-tools') -Destination $latest
+                Remove-Item -LiteralPath $unpacked, $zip -Recurse -Force
+                $sdkmanager = Join-Path $latest 'bin\sdkmanager.bat'
+            }
             Invoke-Step -Message 'Accepting the SDK licenses' -Exe $sdkmanager -Arguments "--sdk_root=$sdk", '--licenses' -View quiet -InputLines (@('y') * 100)
-            # The inner quotes keep cmd.exe from splitting the names at ";".
-            Invoke-Step -Message 'Installing platform 35 and build tools' -Exe $sdkmanager -Arguments "--sdk_root=$sdk", 'platform-tools', "`"$Platform`"", "`"$BuildTools`""
+            # Only what is missing. The inner quotes keep cmd.exe from splitting the names at ";".
+            $packages = @()
+            if (-not (Test-Path -LiteralPath (Join-Path $sdk $platformPath))) { $packages += "`"$Platform`"" }
+            if (-not (Test-Path -LiteralPath (Join-Path $sdk $buildToolsPath))) { $packages += "`"$BuildTools`"" }
+            Invoke-Step -Message 'Installing the missing SDK parts' -Exe $sdkmanager -Arguments (@("--sdk_root=$sdk") + $packages)
         }
 
         Show-Step "Gradle $GradleVersion"
-        $gradle = Join-Path $toolsDir "gradle-$GradleVersion\bin\gradle.bat"
-        if (Test-Path -LiteralPath $gradle) {
-            Show-Ok 'Already installed'
+        $ownGradle = Join-Path $toolsDir "gradle-$GradleVersion"
+        $onPath = Get-Command gradle.bat -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        $userHome = if ($env:GRADLE_USER_HOME) { $env:GRADLE_USER_HOME } else { Join-Path $env:USERPROFILE '.gradle' }
+        $candidates = @(
+            $ownGradle
+            if ($onPath) { Split-Path -Parent (Split-Path -Parent $onPath.Source) }
+            foreach ($pattern in "$userHome\wrapper\dists\gradle-8.*\*\gradle-8.*", "$env:USERPROFILE\.gradle\wrapper\dists\gradle-8.*\*\gradle-8.*",
+                "$env:SystemDrive\Gradle\gradle-8.*") {
+                Get-Item -Path $pattern -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
+            }
+            $nearby
+        )
+        $gradleHome = $candidates | Where-Object { (Test-Gradle $_) -and (Test-Ascii $_) } | Select-Object -First 1
+        if ($gradleHome) {
+            Show-Ok "Using $gradleHome"
         } else {
+            $gradleHome = $ownGradle
             $zip = Join-Path $toolsDir 'gradle.zip'
             $unpacked = Join-Path $toolsDir 'gradle-unpack'
             Get-Download 'Downloading Gradle' "https://services.gradle.org/distributions/gradle-$GradleVersion-bin.zip" $zip
             Expand-Zip $zip $unpacked
-            $target = Join-Path $toolsDir "gradle-$GradleVersion"
-            if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force }
-            Move-Item -LiteralPath (Join-Path $unpacked "gradle-$GradleVersion") -Destination $target
+            if (Test-Path -LiteralPath $gradleHome) { Remove-Item -LiteralPath $gradleHome -Recurse -Force }
+            Move-Item -LiteralPath (Join-Path $unpacked "gradle-$GradleVersion") -Destination $gradleHome
             Remove-Item -LiteralPath $unpacked, $zip -Recurse -Force
             Show-Ok 'Gradle installed'
         }
+        $gradle = Join-Path $gradleHome 'bin\gradle.bat'
 
         Show-Step 'Project source'
-        if ($ScriptFile -and (Test-Path -LiteralPath (Join-Path (Split-Path -Parent $ScriptFile) 'app\build.gradle.kts'))) {
-            $project = Split-Path -Parent $ScriptFile
-        } else {
-            $base = if ($asciiProfile) { $env:USERPROFILE } else { $toolsDir }
-            $project = Join-Path $base 'VibeMusic'
-            if (-not (Test-Path -LiteralPath (Join-Path $project '.git'))) {
-                Invoke-Step -Message 'Cloning the repository' -Exe $git -Arguments 'clone', '--progress', '--depth', '1', $RepoUrl, $project
-            }
+        if (-not (Test-Path -LiteralPath (Join-Path $project 'app\build.gradle.kts'))) {
+            Invoke-Step -Message 'Cloning the repository' -Exe $git -Arguments 'clone', '--progress', '--depth', '1', $RepoUrl, $project
+        } elseif (-not (Test-Path -LiteralPath (Join-Path $project '.git'))) {
+            Write-Host '      [!] This folder is not a git clone, so its source is not updated.' -ForegroundColor Yellow
         }
         if (Test-Path -LiteralPath (Join-Path $project '.git')) {
             $before = & $git -C $project rev-parse --short HEAD
             $scriptBefore = & $git -C $project rev-parse 'HEAD:build-apk.ps1'
-            Invoke-Step -Message 'Checking for updates' -Exe $git -Arguments '-C', $project, 'pull', '--progress', '--ff-only'
+            # Local edits from manual builds can block the update; they are kept and the build goes on.
+            try {
+                Invoke-Step -Message 'Checking for updates' -Exe $git -Arguments '-C', $project, 'pull', '--progress', '--ff-only'
+            } catch {
+                Write-Host '      [!] Could not update (local changes or no internet). Building the files as they are.' -ForegroundColor Yellow
+            }
             $after = & $git -C $project rev-parse --short HEAD
             if ($before -eq $after) {
                 Show-Ok "Source is up to date ($after)"

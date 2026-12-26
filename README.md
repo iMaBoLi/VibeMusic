@@ -95,6 +95,8 @@ On a 64-bit Windows 10 or 11 with about 6 GB of free disk, open PowerShell and r
 irm https://raw.githubusercontent.com/iMaBoLi/VibeMusic/main/build-apk.ps1 | iex
 ```
 
+Java 17-21, an Android SDK and Gradle 8.9+ that are already installed are used instead of new downloads. The project in the current folder, or in `Documents\Projects\VibeMusic`, is built in place; set `PROJECT_DIR` for another folder.
+
 Inside a clone of this repository, run `powershell -ExecutionPolicy Bypass -File build-apk.ps1`.
 
 ### With your own tools
