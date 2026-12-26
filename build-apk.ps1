@@ -143,18 +143,6 @@
         [IO.Compression.ZipFile]::ExtractToDirectory($Zip, $Destination)
     }
 
-    # Folders close to the project, where tools from earlier manual builds may be.
-    function Get-NearbyFolders([string]$Project) {
-        if (-not (Test-Path -LiteralPath $Project)) { return }
-        foreach ($root in $Project, (Split-Path -Parent $Project)) {
-            # The whole user profile or a drive is too big to search.
-            if ($root -and $root -ne $env:USERPROFILE -and $root -ne [IO.Path]::GetPathRoot($root)) {
-                $root
-                Get-ChildItem -LiteralPath $root -Directory -Recurse -Depth 2 -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
-            }
-        }
-    }
-
     # Java 17 to 21 with a compiler.
     function Test-Jdk([string]$Folder) {
         if (-not $Folder -or -not (Test-Path -LiteralPath (Join-Path $Folder 'bin\javac.exe'))) { return $false }
@@ -174,22 +162,9 @@
         return [bool]($jar -and $jar.Name -match '^gradle-core-8\.(\d+)' -and [int]$Matches[1] -ge 9)
     }
 
-    # A tool found inside an old project folder is copied to the builder's own folder, so that folder is no longer needed.
-    function Import-Tool([string]$Source, [string]$Target, [string[]]$OldFolders) {
-        foreach ($old in $OldFolders) {
-            if ($Source.StartsWith($old.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase) -and -not (Test-Path -LiteralPath $Target)) {
-                Write-Host "      > Copying $Source" -ForegroundColor Cyan
-                New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Target) | Out-Null
-                Copy-Item -LiteralPath $Source -Destination $Target -Recurse -Force
-                return $Target
-            }
-        }
-        return $Source
-    }
-
     # The environment is restored at the end, so the user's PowerShell window is left as it was.
     $saved = @{}
-    foreach ($name in 'PATH', 'JAVA_HOME', 'ANDROID_HOME', 'ANDROID_SDK_ROOT', 'ANDROID_USER_HOME', 'GRADLE_USER_HOME', 'GRADLE_OPTS', 'TEMP', 'TMP') {
+    foreach ($name in 'PATH', 'JAVA_HOME', 'ANDROID_HOME', 'ANDROID_SDK_ROOT', 'ANDROID_USER_HOME', 'GRADLE_USER_HOME', 'TEMP', 'TMP') {
         $saved[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
     }
 
@@ -234,7 +209,6 @@
         }
 
         # The app is built from the builder's own clean copy of GitHub, never from a folder that may hold old source.
-        $documents = [Environment]::GetFolderPath('MyDocuments')
         $candidates = @(
             $env:PROJECT_DIR
             if ($ScriptFile -and (Test-Path -LiteralPath (Join-Path (Split-Path -Parent $ScriptFile) '.git'))) { Split-Path -Parent $ScriptFile }
@@ -242,16 +216,6 @@
         $project = $candidates | Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $_ 'app\build.gradle.kts')) } | Select-Object -First 1
         $own = -not $project
         if ($own) { $project = Join-Path $toolsDir 'source' }
-
-        # Earlier manual copies are only searched for tools that can be reused.
-        $base = if ($asciiProfile) { $env:USERPROFILE } else { $toolsDir }
-        $candidates = @(
-            if ($documents) { Join-Path $documents 'Projects\VibeMusic' }
-            (Get-Location).ProviderPath
-            Join-Path $base 'VibeMusic'
-        )
-        $oldFolders = @($candidates | Where-Object { $_ -ne $project -and (Test-Path -LiteralPath (Join-Path $_ 'app\build.gradle.kts')) } | Select-Object -Unique)
-        $nearby = @(foreach ($folder in @($oldFolders) + $project) { Get-NearbyFolders $folder }) | Select-Object -Unique
 
         Show-Step 'Java 17'
         $ownJdk = Join-Path $toolsDir 'jdk-17'
@@ -264,11 +228,9 @@
                 "$env:ProgramFiles\Android\Android Studio\jbr", "$env:USERPROFILE\.jdks\*", "$env:USERPROFILE\.gradle\jdks\*") {
                 Get-Item -Path $pattern -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
             }
-            $nearby
         )
         $jdk = $candidates | Where-Object { Test-Jdk $_ } | Select-Object -First 1
         if ($jdk) {
-            $jdk = Import-Tool $jdk $ownJdk $oldFolders
             Show-Ok "Using $jdk"
         } else {
             $jdk = $ownJdk
@@ -306,14 +268,13 @@
 
         Show-Step 'Android SDK'
         # An SDK named in local.properties comes first.
-        $localSdk = @(foreach ($folder in @($project) + $oldFolders) {
-                $localProperties = Join-Path $folder 'local.properties'
-                if (Test-Path -LiteralPath $localProperties) {
-                    $match = Select-String -LiteralPath $localProperties -Pattern '^\s*sdk\.dir\s*=\s*(.+?)\s*$' | Select-Object -First 1
-                    # The file escapes ":" and "\" with a backslash.
-                    if ($match) { $match.Matches[0].Groups[1].Value -replace '\\(.)', '$1' }
-                }
-            })
+        $localSdk = $null
+        $localProperties = Join-Path $project 'local.properties'
+        if (Test-Path -LiteralPath $localProperties) {
+            $match = Select-String -LiteralPath $localProperties -Pattern '^\s*sdk\.dir\s*=\s*(.+?)\s*$' | Select-Object -First 1
+            # The file escapes ":" and "\" with a backslash.
+            if ($match) { $localSdk = $match.Matches[0].Groups[1].Value -replace '\\(.)', '$1' }
+        }
         $candidates = @(
             $localSdk
             $env:ANDROID_HOME
@@ -322,7 +283,6 @@
             Join-Path $env:LOCALAPPDATA 'Android\Sdk'
             "$env:SystemDrive\Android\Sdk"
             "$env:SystemDrive\Android"
-            $nearby
         )
         $sdks = @($candidates | Where-Object {
                 $_ -and (Test-Ascii $_) -and ((Test-Path -LiteralPath (Join-Path $_ 'platforms')) -or (Test-Path -LiteralPath (Join-Path $_ 'cmdline-tools')))
@@ -332,19 +292,6 @@
         $complete = [bool]$sdk
         if (-not $sdk) { $sdk = $sdks | Select-Object -First 1 }
         if (-not $sdk) { $sdk = Join-Path $toolsDir 'android-sdk' }
-        $ownSdk = Join-Path $toolsDir 'android-sdk'
-        if ($sdk -ne $ownSdk) {
-            # Copy only the parts the build needs out of an old project folder.
-            $copied = $false
-            foreach ($part in $PlatformZip.Path, $BuildToolsZip.Path, 'licenses') {
-                $from = Join-Path $sdk $part
-                if ((Test-Path -LiteralPath $from) -and (Import-Tool $from (Join-Path $ownSdk $part) $oldFolders) -ne $from) { $copied = $true }
-            }
-            if ($copied) {
-                $sdk = $ownSdk
-                $complete = (Test-Path -LiteralPath (Join-Path $sdk $PlatformZip.Path)) -and (Test-Path -LiteralPath (Join-Path $sdk $BuildToolsZip.Path))
-            }
-        }
         New-Item -ItemType Directory -Force -Path $sdk | Out-Null
         $env:ANDROID_HOME = $sdk
         $env:ANDROID_SDK_ROOT = $sdk
@@ -375,14 +322,12 @@
             $ownGradle
             if ($onPath) { Split-Path -Parent (Split-Path -Parent $onPath.Source) }
             foreach ($pattern in "$userHome\wrapper\dists\gradle-8.*\*\gradle-8.*", "$env:USERPROFILE\.gradle\wrapper\dists\gradle-8.*\*\gradle-8.*",
-                "$env:SystemDrive\Gradle\gradle-8.*") {
+                "$env:SystemDrive\Gradle\gradle-8.*", "$toolsDir\gradle-8.*") {
                 Get-Item -Path $pattern -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
             }
-            $nearby
         )
         $gradleHome = $candidates | Where-Object { (Test-Gradle $_) -and (Test-Ascii $_) } | Select-Object -First 1
         if ($gradleHome) {
-            $gradleHome = Import-Tool $gradleHome (Join-Path $toolsDir (Split-Path -Leaf $gradleHome)) $oldFolders
             Show-Ok "Using $gradleHome"
         } else {
             $gradleHome = $ownGradle
@@ -446,17 +391,15 @@
         Show-Ok "Building version $version ($commit)"
 
         Show-Step 'Building the APK (the first build takes a few minutes)'
-        $heap = [int][Math]::Min(2048, [Math]::Max(1024, $ram / 4))
-        $workers = [Math]::Min(2, $cpus)
-        Show-Ok "Using $heap MB of memory and $workers CPU"
-        # One small Java process for Gradle itself; the build runs in a second one.
-        $env:GRADLE_OPTS = '-Xmx64m -XX:+UseSerialGC'
-        $jvm = "-Xmx${heap}m -XX:MaxMetaspaceSize=512m -XX:ReservedCodeCacheSize=192m -XX:+UseSerialGC -XX:ActiveProcessorCount=$workers -Dfile.encoding=UTF-8"
+        # No limits: every CPU core, and up to three quarters of the RAM.
+        $heap = [int][Math]::Max(2048, $ram * 3 / 4)
+        Show-Ok "Using up to $heap MB of memory and $cpus CPU"
+        $jvm = "-Xmx${heap}m -Dfile.encoding=UTF-8"
         $out = Join-Path $project 'app\build\outputs\apk\release'
         if (Test-Path -LiteralPath $out) { Get-ChildItem -LiteralPath $out -Filter *.apk | Remove-Item -Force }
         $arguments = @(
             '-p', $project, 'clean', 'assembleRelease', '--no-build-cache', '--no-daemon', '--console=plain', '--info', '--stacktrace',
-            '--max-workers=1', '--no-parallel', '--no-watch-fs', "-Dorg.gradle.jvmargs=$jvm",
+            "--max-workers=$cpus", '--parallel', '--no-watch-fs', "-Dorg.gradle.jvmargs=$jvm",
             '-Pkotlin.compiler.execution.strategy=in-process'
         )
         if (-not (Test-Ascii $project)) { $arguments += '-Pandroid.overridePathCheck=true' }
