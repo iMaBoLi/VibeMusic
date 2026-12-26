@@ -30,7 +30,7 @@ object Library {
                         else path.substringBeforeLast('/', "")
                         out += Song(
                             id = id.toString(),
-                            title = c.getString(1) ?: "?",
+                            title = c.getString(1)?.let(::repairText) ?: "?",
                             artist = c.getString(2).clean(),
                             album = c.getString(3).clean(),
                             folder = folder.substringAfterLast('/').ifBlank { "/" },
@@ -47,7 +47,28 @@ object Library {
         out
     }
 
-    private fun String?.clean() = if (this == null || this == "<unknown>") "" else this
+    private fun String?.clean() = if (this == null || this == "<unknown>") "" else repairText(this)
+}
+
+/**
+ * Many Persian and Arabic files store their tags as UTF-8 or Windows-1256 bytes marked as Latin-1,
+ * so the names come out as "ÓáÇã". Reads those bytes again; any other text is returned unchanged.
+ */
+fun repairText(text: String): String {
+    val high = text.count { it.code > 0x7F }
+    if (high < 2) return text
+    val western = charset("windows-1252")
+    val bytes = when {
+        text.all { it.code <= 0xFF } -> text.toByteArray(Charsets.ISO_8859_1)
+        western.newEncoder().canEncode(text) -> text.toByteArray(western)
+        else -> return text
+    }
+    val utf8 = runCatching { Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString() }.getOrNull()
+    if (utf8 != null) return utf8
+    // Western names have a few accented letters among plain ones; mojibake is mostly accented.
+    if (high <= text.count { it.code < 0x80 && it.isLetter() }) return text
+    val arabic = String(bytes, charset("windows-1256"))
+    return if (arabic.any { it in '\u0600'..'\u06FF' }) arabic else text
 }
 
 /** Applies the hidden-folder and minimum-duration filters, then the chosen order. */

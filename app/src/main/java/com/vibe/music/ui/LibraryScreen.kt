@@ -172,7 +172,9 @@ fun LibraryScreen(
                     Box(Modifier.align(Alignment.Center).padding(horizontal = 52.dp)) {
                         AppTitle(settings.titleStyle, Modifier.clickable { onSheet(Sheet.TitleStyles) })
                     }
-                    IconButton(onDashboard, Modifier.align(Alignment.CenterEnd)) { Icon(Icons.Rounded.Settings, "Settings") }
+                    Box(Modifier.align(Alignment.CenterEnd)) {
+                        ThemedButton(settings.playerStyle, Icons.Rounded.Settings, "Settings", onDashboard, 44.dp)
+                    }
                 }
             } else {
                 Row(
@@ -187,7 +189,7 @@ fun LibraryScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    IconButton(onDashboard) { Icon(Icons.Rounded.Settings, "Settings") }
+                    ThemedButton(settings.playerStyle, Icons.Rounded.Settings, "Settings", onDashboard, 44.dp)
                 }
             }
             if (group == null) SearchPill(songs.size) { searching = true }
@@ -361,7 +363,23 @@ private fun ListBar(model: MainViewModel, count: Int, sortable: Boolean) {
         Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 6.dp, bottom = 6.dp).height(40.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("🎶 $count songs", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
+        Box(Modifier.weight(1f)) {
+            val theme = LocalVibe.current.theme
+            Row(
+                Modifier.vibeSurface(18).border(1.dp, c.primary.copy(alpha = 0.45f), shape).height(40.dp).padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(tabEmojis(theme).first())
+                Text(
+                    "$count",
+                    Modifier.padding(horizontal = 6.dp),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                    fontFamily = themeFont(theme),
+                    color = c.primary,
+                )
+                Text("songs", style = MaterialTheme.typography.labelLarge, fontFamily = themeFont(theme), color = c.onSurfaceVariant)
+            }
+        }
         if (!sortable) return@Row
         Row(
             Modifier.clip(shape).background(c.primaryContainer.copy(alpha = 0.7f)).border(1.dp, c.primary.copy(alpha = 0.45f), shape),
