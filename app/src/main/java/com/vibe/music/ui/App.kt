@@ -97,6 +97,8 @@ fun VibeApp(model: MainViewModel, onRequestAccess: () -> Unit) {
         var group by remember { mutableStateOf<Group?>(null) }
         var menu by remember { mutableStateOf<SongMenu?>(null) }
         var sheet by remember { mutableStateOf<Sheet?>(null) }
+        // Only on a fresh start, not when the activity is recreated.
+        var splash by rememberSaveable { mutableStateOf(true) }
         val showPlayer = playerOpen && player.current != null
 
         var miniBounds by remember { mutableStateOf(Rect.Zero) }
@@ -147,6 +149,7 @@ fun VibeApp(model: MainViewModel, onRequestAccess: () -> Unit) {
                 }
             }
         }
+        if (splash) PlayerColors(settings.playerStyle) { Splash(settings.playerStyle, settings.titleStyle) { splash = false } }
         BackHandler(enabled = showPlayer) { playerOpen = false }
         BackHandler(enabled = !showPlayer && dashboard) { dashboard = false }
         BackHandler(enabled = !showPlayer && !dashboard && group != null) { group = null }

@@ -66,6 +66,22 @@ private fun setIcon(context: Context, icon: AppIcon) {
     appIcons.filter { it !== icon }.forEach { state(it, false) }
 }
 
+/** The icon the launcher shows now, without its square crop: the caller clips it. */
+@Composable
+fun AppLogo(modifier: Modifier) {
+    val context = LocalContext.current
+    val icon = remember { currentIcon(context) }
+    Box(modifier) { IconLayers(icon) }
+}
+
+@Composable
+private fun IconLayers(icon: AppIcon) {
+    // A launcher shows the middle two thirds of an adaptive icon.
+    listOf(icon.background, icon.foreground).forEach {
+        Image(painterResource(it), null, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f })
+    }
+}
+
 @Composable
 fun AppIconPicker() {
     val context = LocalContext.current
@@ -89,10 +105,7 @@ fun AppIconPicker() {
                             selected = icon
                         },
                 ) {
-                    // A launcher shows the middle two thirds of an adaptive icon.
-                    listOf(icon.background, icon.foreground).forEach {
-                        Image(painterResource(it), null, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f })
-                    }
+                    IconLayers(icon)
                 }
                 Text(icon.label, style = MaterialTheme.typography.labelSmall)
             }
