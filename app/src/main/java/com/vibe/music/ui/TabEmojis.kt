@@ -22,4 +22,9 @@ fun tabEmojis(style: PlayerStyle): List<String> = when (style) {
     PlayerStyle.LAVA -> "🔥 ❤️‍🔥 🌋 ☄️ 🐉 🪨"
     PlayerStyle.GALAXY -> "🪐 ⭐ 🌌 🌕 👨‍🚀 🛰️"
     PlayerStyle.CANDY -> "🍭 💗 🍬 🍩 🧁 🎁"
+    PlayerStyle.PERSIA -> "🪕 🌹 📜 🕌 🎤 🏺"
+    PlayerStyle.CYBERPUNK -> "🤖 💛 🕶️ 🏙️ 🦾 💽"
+    PlayerStyle.COFFEE -> "☕ 🤎 📖 🥐 🧑‍🍳 🫘"
+    PlayerStyle.MOONLIGHT -> "🌙 🤍 🌠 🌕 🦉 🌃"
+    PlayerStyle.RAINBOW -> "🌈 💜 🎨 🦄 🎉 🪁"
 }.split(" ")

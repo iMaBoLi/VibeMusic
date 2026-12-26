@@ -319,7 +319,8 @@ private fun PlayerBody(
                         )
                         PlayerStyle.AURORA, PlayerStyle.SYNTHWAVE, PlayerStyle.OCEAN,
                         PlayerStyle.SAKURA, PlayerStyle.ROYAL, PlayerStyle.MATRIX, PlayerStyle.SUNSET, PlayerStyle.FOREST,
-                        PlayerStyle.ICE, PlayerStyle.LAVA, PlayerStyle.GALAXY, PlayerStyle.CANDY,
+                        PlayerStyle.ICE, PlayerStyle.LAVA, PlayerStyle.GALAXY, PlayerStyle.CANDY, PlayerStyle.PERSIA,
+                        PlayerStyle.CYBERPUNK, PlayerStyle.COFFEE, PlayerStyle.MOONLIGHT, PlayerStyle.RAINBOW,
                         -> ThemeCover(style, uri, state.playing && visible, cover)
                         PlayerStyle.MINIMAL -> Box(cover, contentAlignment = Alignment.CenterStart) {
                             Text(
@@ -371,7 +372,8 @@ private fun PlayerBody(
                 PlayerStyle.VINYL -> Modifier.background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(50))
                 PlayerStyle.CIRCLE -> Modifier.border(1.dp, MaterialTheme.colorScheme.tertiary, CutCornerShape(14.dp))
                 PlayerStyle.AURORA, PlayerStyle.OCEAN, PlayerStyle.SAKURA, PlayerStyle.SUNSET, PlayerStyle.FOREST,
-                PlayerStyle.ICE, PlayerStyle.LAVA, PlayerStyle.GALAXY, PlayerStyle.CANDY,
+                PlayerStyle.ICE, PlayerStyle.LAVA, PlayerStyle.GALAXY, PlayerStyle.CANDY, PlayerStyle.PERSIA,
+                PlayerStyle.COFFEE, PlayerStyle.MOONLIGHT, PlayerStyle.RAINBOW,
                 -> Modifier.background(
                     MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f), RoundedCornerShape(50),
                 )
@@ -382,6 +384,7 @@ private fun PlayerBody(
                 )
                 PlayerStyle.ROYAL -> Modifier.border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f), CutCornerShape(16.dp))
                 PlayerStyle.MATRIX -> Modifier.border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
+                PlayerStyle.CYBERPUNK -> Modifier.border(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.6f), CutCornerShape(topStart = 16.dp, bottomEnd = 16.dp))
                 else -> Modifier
             }
             Row(Modifier.fillMaxWidth().then(bar).padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {

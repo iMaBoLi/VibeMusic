@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -70,6 +71,10 @@ import com.vibe.music.data.PlayerStyle
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+
+internal val rainbow = listOf(
+    Color(0xFFFF4D6D), Color(0xFFFF9F1C), Color(0xFFFFE14D), Color(0xFF3DDC84), Color(0xFF35C8FF), Color(0xFF9B6BFF), Color(0xFFFF4D6D),
+)
 
 /** Every icon on the player screen, so each theme can swap the whole set. */
 data class PlayerIcons(
@@ -177,6 +182,24 @@ fun playerIcons(style: PlayerStyle): PlayerIcons = when (style) {
         style = Icons.Rounded.Cake, liked = Icons.Rounded.Favorite, notLiked = Icons.Rounded.FavoriteBorder,
         previous = Icons.Rounded.FastRewind, next = Icons.Rounded.FastForward,
     )
+    PlayerStyle.PERSIA -> playerIcons(PlayerStyle.GLASS).copy(
+        style = Icons.Rounded.Mosque, liked = Icons.Rounded.LocalFlorist, notLiked = Icons.Outlined.LocalFlorist,
+    )
+    PlayerStyle.CYBERPUNK -> playerIcons(PlayerStyle.CASSETTE).copy(
+        close = Icons.Sharp.KeyboardArrowDown, style = Icons.Sharp.Memory,
+        previous = Icons.Sharp.SkipPrevious, next = Icons.Sharp.SkipNext,
+        liked = Icons.Sharp.Bolt, notLiked = Icons.Sharp.FavoriteBorder,
+    )
+    PlayerStyle.COFFEE -> playerIcons(PlayerStyle.GLASS).copy(
+        style = Icons.Rounded.Coffee, liked = Icons.Rounded.Favorite, lyrics = Icons.Rounded.MenuBook,
+    )
+    PlayerStyle.MOONLIGHT -> playerIcons(PlayerStyle.IMMERSIVE).copy(
+        close = Icons.Outlined.KeyboardArrowDown, style = Icons.Outlined.DarkMode,
+        liked = Icons.Filled.Star, notLiked = Icons.Outlined.StarOutline,
+    )
+    PlayerStyle.RAINBOW -> playerIcons(PlayerStyle.GLASS).copy(
+        style = Icons.Rounded.ColorLens, repeat = Icons.Rounded.AllInclusive,
+    )
 }
 
 /** Each player theme brings its own colours; GLASS follows the app palette. */
@@ -214,6 +237,11 @@ fun playerScheme(style: PlayerStyle, base: ColorScheme, appDark: Boolean): Color
         PlayerStyle.LAVA -> dark(Color(0xFFFF5A1F), Color(0xFF240500), Color(0xFFFFC21F), Color(0xFF140605), Color(0xFFFFE9E0), Color(0xFF33110C))
         PlayerStyle.GALAXY -> dark(Color(0xFFC08CFF), Color(0xFF1C0638), Color(0xFF5CC8FF), Color(0xFF080518), Color(0xFFF0EAFF), Color(0xFF1D1440))
         PlayerStyle.CANDY -> dark(Color(0xFFE5399E), Color.White, Color(0xFF22B8CF), Color(0xFFFFF6FB), Color(0xFF3D1B4F), Color(0xFFF5DDF5))
+        PlayerStyle.PERSIA -> dark(Color(0xFF2FD3C6), Color(0xFF00211E), Color(0xFFE8B84A), Color(0xFF071A33), Color(0xFFF4EEDC), Color(0xFF0F2E52))
+        PlayerStyle.CYBERPUNK -> dark(Color(0xFFFCEE0A), Color(0xFF141200), Color(0xFF00E5FF), Color(0xFF0D0B14), Color(0xFFF2F7FF), Color(0xFF221C33))
+        PlayerStyle.COFFEE -> dark(Color(0xFF8B5A2B), Color.White, Color(0xFFC08552), Color(0xFFF6EBDD), Color(0xFF3B2416), Color(0xFFE8D5BF))
+        PlayerStyle.MOONLIGHT -> dark(Color(0xFFCBD8FF), Color(0xFF101A3A), Color(0xFF7C8CFF), Color(0xFF0A0F24), Color(0xFFEAEFFF), Color(0xFF1A2244))
+        PlayerStyle.RAINBOW -> dark(Color(0xFFFF4D8D), Color(0xFF2B0012), Color(0xFF35C8FF), Color(0xFF12101C), Color(0xFFFFF7FB), Color(0xFF282338))
     }
 }
 
@@ -231,6 +259,10 @@ fun PlayerColors(style: PlayerStyle, content: @Composable () -> Unit) {
 internal fun buttonShape(style: PlayerStyle): Shape = when (style) {
     PlayerStyle.AURORA, PlayerStyle.SYNTHWAVE, PlayerStyle.GALAXY, PlayerStyle.SUNSET -> CircleShape
     PlayerStyle.FOREST -> RoundedCornerShape(18, 50, 18, 50)
+    PlayerStyle.PERSIA -> RoundedCornerShape(50, 50, 16, 16)
+    PlayerStyle.CYBERPUNK -> CutCornerShape(topStartPercent = 30, topEndPercent = 0, bottomEndPercent = 30, bottomStartPercent = 0)
+    PlayerStyle.COFFEE, PlayerStyle.MOONLIGHT -> CircleShape
+    PlayerStyle.RAINBOW -> RoundedCornerShape(34)
     PlayerStyle.ICE -> CutCornerShape(30)
     PlayerStyle.LAVA -> RoundedCornerShape(50, 50, 28, 28)
     PlayerStyle.CANDY -> RoundedCornerShape(36)
@@ -292,9 +324,10 @@ fun ThemedButton(
         primary -> c.primary
         style == PlayerStyle.AURORA || style == PlayerStyle.OCEAN || style == PlayerStyle.SAKURA ||
             style == PlayerStyle.SUNSET || style == PlayerStyle.FOREST || style == PlayerStyle.ICE ||
-            style == PlayerStyle.LAVA || style == PlayerStyle.GALAXY || style == PlayerStyle.CANDY ->
+            style == PlayerStyle.LAVA || style == PlayerStyle.GALAXY || style == PlayerStyle.CANDY || style == PlayerStyle.PERSIA ||
+            style == PlayerStyle.COFFEE || style == PlayerStyle.MOONLIGHT || style == PlayerStyle.RAINBOW ->
             c.primary.copy(alpha = if (active) 0.24f else 0.1f)
-        (style == PlayerStyle.SYNTHWAVE || style == PlayerStyle.MATRIX) && active -> c.primary.copy(alpha = 0.18f)
+        (style == PlayerStyle.SYNTHWAVE || style == PlayerStyle.MATRIX || style == PlayerStyle.CYBERPUNK) && active -> c.primary.copy(alpha = 0.18f)
         style == PlayerStyle.GLASS -> c.onBackground.copy(alpha = if (active) 0.2f else 0.07f)
         style == PlayerStyle.CIRCLE && active -> c.primary.copy(alpha = 0.18f)
         else -> Color.Transparent
@@ -318,6 +351,10 @@ fun ThemedButton(
         PlayerStyle.FOREST, PlayerStyle.ICE -> Modifier.border(1.dp, c.primary.copy(alpha = if (active || primary) 1f else 0.4f), shape)
         PlayerStyle.CANDY -> Modifier.border(3.dp, Color.White, shape)
         PlayerStyle.AURORA -> Modifier.border(1.dp, Brush.linearGradient(listOf(c.primary.copy(alpha = 0.6f), c.tertiary.copy(alpha = 0.6f))), shape)
+        PlayerStyle.PERSIA -> Modifier.border(1.5.dp, c.tertiary.copy(alpha = if (active || primary) 1f else 0.5f), shape)
+        PlayerStyle.CYBERPUNK -> Modifier.border(1.5.dp, c.tertiary.copy(alpha = if (active || primary) 1f else 0.5f), shape)
+        PlayerStyle.COFFEE, PlayerStyle.MOONLIGHT -> Modifier.border(1.dp, c.primary.copy(alpha = if (active || primary) 1f else 0.35f), shape)
+        PlayerStyle.RAINBOW -> Modifier.border(2.dp, Brush.sweepGradient(rainbow), shape)
         else -> Modifier
     }
     Box(
@@ -370,6 +407,22 @@ fun ThemedButton(
                         val dir = Offset(cos(a).toFloat(), sin(a).toFloat())
                         drawLine(c.primary.copy(alpha = 1f - t), center + dir * (r * (0.8f + t)), center + dir * (r * (1.15f + t)), 2.dp.toPx(), StrokeCap.Round)
                     }
+                    PlayerStyle.PERSIA, PlayerStyle.MOONLIGHT -> for (i in 0 until 8) {
+                        val a = 2 * PI * i / 8 + t
+                        val at = center + Offset(cos(a).toFloat(), sin(a).toFloat()) * (r * (0.9f + 0.7f * t))
+                        drawCircle(c.tertiary.copy(alpha = 1f - t), (if (i % 2 == 0) 4.dp else 2.dp).toPx(), at)
+                    }
+                    PlayerStyle.CYBERPUNK -> for (i in 0 until 4) {
+                        val y = center.y + (i - 1.5f) * r * 0.4f
+                        val shift = (if (i % 2 == 0) 1 else -1) * r * t
+                        drawLine((if (i % 2 == 0) c.primary else c.tertiary).copy(alpha = 1f - t), Offset(center.x - r + shift, y), Offset(center.x + r + shift, y), 2.dp.toPx())
+                    }
+                    PlayerStyle.COFFEE -> for (i in -1..1) {
+                        drawCircle(c.tertiary.copy(alpha = 0.6f * (1f - t)), (3.dp + 4.dp * t).toPx(), center + Offset(i * r * 0.45f, -r * (0.6f + t * (1.1f - 0.2f * i * i))))
+                    }
+                    PlayerStyle.RAINBOW -> rainbow.dropLast(1).forEachIndexed { i, color ->
+                        drawCircle(color.copy(alpha = 1f - t), r * (1f + t * (0.3f + i * 0.18f)), style = Stroke(2.dp.toPx()))
+                    }
                     else -> Unit
                 }
             }
@@ -402,6 +455,11 @@ fun ThemedButton(
                         scaleY *= 1f - jelly
                     }
                     PlayerStyle.CASSETTE -> Unit
+                    PlayerStyle.PERSIA -> rotationZ = 45f * wave
+                    PlayerStyle.CYBERPUNK -> translationX = 6.dp.toPx() * sin(t * 10 * PI).toFloat() * (1f - t)
+                    PlayerStyle.COFFEE -> translationY = -6.dp.toPx() * wave
+                    PlayerStyle.MOONLIGHT -> rotationZ = -30f * wave
+                    PlayerStyle.RAINBOW -> { scaleX *= 1f + 0.2f * wave; scaleY = scaleX }
                 }
             }
             .offset(y = latched)
@@ -463,6 +521,43 @@ fun ThemedSeekTrack(style: PlayerStyle, fraction: Float, onDrag: (Float) -> Unit
             drawLine(color, Offset(0f, mid), Offset(end, mid), width.toPx(), StrokeCap.Round)
         val rest = c.onBackground.copy(alpha = 0.2f)
         when (style) {
+            PlayerStyle.PERSIA -> {
+                line(rest, w, 3.dp)
+                line(c.primary, x, 4.dp)
+                val d = 9.dp.toPx()
+                for (turn in listOf(0f, 45f)) rotate(turn, Offset(x, mid)) {
+                    drawRect(c.tertiary, Offset(x - d * 0.8f, mid - d * 0.8f), Size(d * 1.6f, d * 1.6f))
+                }
+                drawCircle(c.primary, 3.dp.toPx(), Offset(x, mid))
+            }
+            PlayerStyle.CYBERPUNK -> {
+                drawRect(rest, Offset(0f, mid - 3.dp.toPx()), Size(w, 6.dp.toPx()))
+                drawRect(c.primary, Offset(0f, mid - 5.dp.toPx()), Size(x, 10.dp.toPx()))
+                drawRect(c.tertiary, Offset(0f, mid + 8.dp.toPx()), Size(x, 2.dp.toPx()))
+                drawRect(c.tertiary, Offset(x - 3.dp.toPx(), mid - 12.dp.toPx()), Size(6.dp.toPx(), 24.dp.toPx()))
+            }
+            // A coffee bean on a warm line.
+            PlayerStyle.COFFEE -> {
+                line(rest, w, 6.dp)
+                line(c.primary, x, 6.dp)
+                drawOval(c.primary, Offset(x - 8.dp.toPx(), mid - 11.dp.toPx()), Size(16.dp.toPx(), 22.dp.toPx()))
+                drawLine(c.background, Offset(x + 2.dp.toPx(), mid - 8.dp.toPx()), Offset(x - 2.dp.toPx(), mid + 8.dp.toPx()), 2.dp.toPx(), StrokeCap.Round)
+            }
+            // A crescent moon.
+            PlayerStyle.MOONLIGHT -> {
+                line(rest, w, 2.dp)
+                line(c.primary, x, 3.dp)
+                drawCircle(c.primary.copy(alpha = 0.25f), 15.dp.toPx(), Offset(x, mid))
+                drawCircle(c.primary, 9.dp.toPx(), Offset(x, mid))
+                drawCircle(c.background, 7.dp.toPx(), Offset(x + 4.dp.toPx(), mid - 3.dp.toPx()))
+            }
+            PlayerStyle.RAINBOW -> {
+                line(rest, w, 8.dp)
+                if (x > 0) drawLine(
+                    Brush.horizontalGradient(rainbow, 0f, w), Offset(0f, mid), Offset(x, mid), 8.dp.toPx(), StrokeCap.Round,
+                )
+                drawCircle(Color.White, 9.dp.toPx(), Offset(x, mid))
+            }
             PlayerStyle.GLASS -> {
                 line(rest, w, 10.dp)
                 if (x > 0) line(c.primary, x, 10.dp)

@@ -186,7 +186,7 @@ object Widgets {
 
     private fun outline(style: PlayerStyle, rect: RectF, radius: Float): Path = Path().apply {
         when (style) {
-            PlayerStyle.ROYAL, PlayerStyle.CIRCLE -> {
+            PlayerStyle.ROYAL, PlayerStyle.CIRCLE, PlayerStyle.CYBERPUNK -> {
                 val cut = radius * 0.7f
                 moveTo(rect.left + cut, rect.top)
                 lineTo(rect.right - cut, rect.top)
@@ -237,7 +237,8 @@ object Widgets {
         val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val rect = RectF(0f, 0f, side.toFloat(), side.toFloat())
-        val round = style == PlayerStyle.VINYL || style == PlayerStyle.CIRCLE
+        val round = style == PlayerStyle.VINYL || style == PlayerStyle.CIRCLE ||
+            style == PlayerStyle.COFFEE || style == PlayerStyle.MOONLIGHT
         val path = if (round) Path().apply { addOval(rect, Path.Direction.CW) } else outline(style, rect, 44f)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         paint.shader = if (art != null) {

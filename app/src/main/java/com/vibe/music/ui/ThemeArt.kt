@@ -43,7 +43,8 @@ import kotlin.math.sin
 /** Themes whose background moves in one direction and so needs a forward-only clock. */
 val animatedBackgrounds = setOf(
     PlayerStyle.OCEAN, PlayerStyle.SAKURA, PlayerStyle.MATRIX, PlayerStyle.FOREST, PlayerStyle.ICE,
-    PlayerStyle.LAVA, PlayerStyle.GALAXY, PlayerStyle.CANDY,
+    PlayerStyle.LAVA, PlayerStyle.GALAXY, PlayerStyle.CANDY, PlayerStyle.PERSIA, PlayerStyle.CYBERPUNK,
+    PlayerStyle.COFFEE, PlayerStyle.MOONLIGHT, PlayerStyle.RAINBOW,
 )
 
 /**
@@ -208,6 +209,89 @@ fun DrawScope.newThemeBackground(style: PlayerStyle, c: ColorScheme, drift: Floa
             drawCircle(color.copy(alpha = 0.22f), r, at)
             drawCircle(color.copy(alpha = 0.35f), r * 0.55f, at, style = Stroke(2.dp.toPx()))
         }
+        // Tile work: slowly turning eight-pointed stars.
+        PlayerStyle.PERSIA -> {
+            val cell = w / 3
+            var row = 0
+            while (row * cell < h + cell) {
+                for (col in 0..3) {
+                    val at = Offset(col * cell, row * cell)
+                    val d = cell * 0.42f
+                    for (angle in listOf(0f, 45f)) rotate(angle + time * 45f, at) {
+                        drawRect(c.primary.copy(alpha = 0.16f), at - Offset(d / 2, d / 2), Size(d, d), style = Stroke(1.5.dp.toPx()))
+                    }
+                    drawCircle(c.tertiary.copy(alpha = 0.12f + 0.2f * drift), 3.dp.toPx(), at + Offset(cell / 2, cell / 2))
+                }
+                row++
+            }
+        }
+        // A night skyline with a scanning line.
+        PlayerStyle.CYBERPUNK -> {
+            for (i in 0 until 9) {
+                val bw = w / 9
+                val bh = h * (0.12f + (i * 37 % 7) * 0.028f)
+                drawRect(c.tertiary.copy(alpha = 0.14f), Offset(i * bw + 2f, h - bh), Size(bw - 4f, bh))
+                for (k in 0 until 6) if ((i + k) % 3 != 0) {
+                    drawRect(c.primary.copy(alpha = 0.35f), Offset(i * bw + bw * 0.3f, h - bh + 8.dp.toPx() + k * 12.dp.toPx()), Size(bw * 0.4f, 3.dp.toPx()))
+                }
+            }
+            drawRect(c.primary.copy(alpha = 0.18f), Offset(0f, time * h), Size(w, 2.dp.toPx()))
+            for (i in 0 until 5) {
+                val y = h * ((i * 0.217f + 0.06f) % 0.7f)
+                val x = ((time * (1 + i % 2) + i * 0.29f) % 1f) * w * 1.4f - w * 0.3f
+                drawRect(c.tertiary.copy(alpha = 0.3f), Offset(x, y), Size(w * 0.16f, 2.dp.toPx()))
+            }
+        }
+        // Rising steam and floating beans.
+        PlayerStyle.COFFEE -> {
+            for (i in 0 until 4) {
+                val x = w * (0.2f + i * 0.2f)
+                val steam = Path().apply {
+                    for (k in 0..30) {
+                        val y = h - h * 0.45f * k / 30f
+                        val at = x + sin(k / 30f * turn * 2 - time * turn + i) * 14.dp.toPx()
+                        if (k == 0) moveTo(at, y) else lineTo(at, y)
+                    }
+                }
+                drawPath(steam, Brush.verticalGradient(listOf(Color.Transparent, c.tertiary.copy(alpha = 0.3f)), h * 0.55f, h), style = Stroke(6.dp.toPx()))
+            }
+            for (i in 0 until 16) {
+                val at = Offset(w * ((i * 0.381f) % 1f), h * ((i * 0.617f) % 1f) + sin(time * turn + i) * 8.dp.toPx())
+                rotate(i * 47f + drift * 20f, at) {
+                    drawOval(c.primary.copy(alpha = 0.16f), at - Offset(5.dp.toPx(), 7.dp.toPx()), Size(10.dp.toPx(), 14.dp.toPx()))
+                }
+            }
+        }
+        // A full moon, stars and a shooting star.
+        PlayerStyle.MOONLIGHT -> {
+            val moon = Offset(w * 0.78f, h * 0.15f)
+            drawCircle(Brush.radialGradient(listOf(c.primary.copy(alpha = 0.4f), Color.Transparent), moon, w * 0.45f), w * 0.45f, moon)
+            drawCircle(c.primary.copy(alpha = 0.8f), w * 0.11f, moon)
+            for ((dx, dy, r) in listOf(Triple(-0.03f, -0.02f, 0.025f), Triple(0.04f, 0.03f, 0.018f), Triple(-0.01f, 0.05f, 0.012f))) {
+                drawCircle(c.tertiary.copy(alpha = 0.35f), w * r, moon + Offset(w * dx, w * dy))
+            }
+            for (i in 0 until 50) {
+                val glow = 0.5f + 0.5f * sin(time * turn * (2 + i % 3) + i)
+                drawCircle(c.onBackground.copy(alpha = 0.1f + 0.5f * glow), (0.6f + i % 3 * 0.5f).dp.toPx(), Offset(w * ((i * 0.381f) % 1f), h * ((i * 0.617f) % 1f)))
+            }
+            val shot = time * 3f % 1f
+            val head = Offset(w * (1f - shot), h * (0.25f + shot * 0.3f))
+            drawLine(c.onBackground.copy(alpha = 0.6f * (1f - shot)), head, head + Offset(w * 0.12f, -h * 0.036f), 1.5.dp.toPx())
+        }
+        // Wide arcs rising from the bottom, and confetti.
+        PlayerStyle.RAINBOW -> {
+            val center = Offset(w / 2, h * 1.02f)
+            rainbow.dropLast(1).forEachIndexed { i, color ->
+                drawCircle(color.copy(alpha = 0.22f), w * (0.95f - i * 0.09f) + drift * 8.dp.toPx(), center, style = Stroke(w * 0.07f))
+            }
+            for (i in 0 until 30) {
+                val fall = (time * (1 + i % 2) + i * 0.137f) % 1f
+                val at = Offset(w * ((i * 0.381f) % 1f) + sin(fall * turn + i) * 14.dp.toPx(), fall * h)
+                rotate(fall * 720f + i * 30f, at) {
+                    drawRect(rainbow[i % 6].copy(alpha = 0.4f), at, Size(8.dp.toPx(), 4.dp.toPx()))
+                }
+            }
+        }
         else -> Unit
     }
 }
@@ -319,6 +403,32 @@ fun ThemeCover(style: PlayerStyle, uri: Uri?, playing: Boolean, modifier: Modifi
             PlayerStyle.CANDY -> {
                 val shape = RoundedCornerShape(34)
                 Box(full.shadow(18.dp, shape, spotColor = c.primary).border(9.dp, gradient, shape).padding(9.dp).border(4.dp, Color.White, shape)) {
+                    Artwork(uri, full.clip(shape), size = 900)
+                }
+            }
+            // A tiled archway.
+            PlayerStyle.PERSIA -> {
+                val shape = RoundedCornerShape(topStartPercent = 50, topEndPercent = 50, bottomStartPercent = 8, bottomEndPercent = 8)
+                Box(full.shadow(20.dp, shape, spotColor = c.primary).border(5.dp, c.primary, shape).padding(8.dp).border(2.dp, c.tertiary, shape).padding(6.dp)) {
+                    Artwork(uri, full.clip(shape), size = 900)
+                }
+            }
+            PlayerStyle.CYBERPUNK -> {
+                val shape = CutCornerShape(topStart = 40.dp, bottomEnd = 40.dp)
+                Box(full.border(3.dp, c.primary, shape).padding(7.dp).border(1.dp, c.tertiary, shape).padding(5.dp)) {
+                    Artwork(uri, full.clip(shape), size = 900)
+                }
+            }
+            // A cup seen from above.
+            PlayerStyle.COFFEE -> Box(full.shadow(18.dp, CircleShape).border(12.dp, Color.White, CircleShape).padding(12.dp).border(8.dp, c.primary, CircleShape).padding(8.dp)) {
+                Artwork(uri, full.clip(CircleShape), size = 900)
+            }
+            PlayerStyle.MOONLIGHT -> Box(full.shadow(30.dp, CircleShape, ambientColor = c.primary, spotColor = c.primary).border(2.dp, gradient, CircleShape).padding(10.dp)) {
+                Artwork(uri, full.clip(CircleShape), size = 900)
+            }
+            PlayerStyle.RAINBOW -> {
+                val shape = RoundedCornerShape(26)
+                Box(full.shadow(18.dp, shape, spotColor = c.primary).border(6.dp, Brush.sweepGradient(rainbow), shape).padding(10.dp)) {
                     Artwork(uri, full.clip(shape), size = 900)
                 }
             }

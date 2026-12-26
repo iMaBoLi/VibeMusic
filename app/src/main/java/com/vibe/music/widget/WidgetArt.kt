@@ -16,6 +16,8 @@ import kotlin.math.sin
 
 /** The drawings that make each theme recognisable on the home screen. */
 internal object WidgetArt {
+    private val rainbowColors = listOf(0xFFFF4D6D, 0xFFFF9F1C, 0xFFFFE14D, 0xFF3DDC84, 0xFF35C8FF, 0xFF9B6BFF).map { it.toInt() }
+
     private fun paint(color: Int, alpha: Int = 255, stroke: Float = 0f) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         this.color = color
         this.alpha = alpha
@@ -143,6 +145,37 @@ internal object WidgetArt {
                 val color = listOf(primary, tertiary, 0xFFFFC93C.toInt())[i % 3]
                 c.drawCircle(w * ((i * 0.381f) % 1f), h * ((i * 0.617f) % 1f), unit * (0.04f + (i % 4) * 0.02f), paint(color, 70))
             }
+            PlayerStyle.PERSIA -> for (x in listOf(0f, w)) for (y in listOf(0f, h)) {
+                val d = unit * 0.22f
+                for (angle in listOf(0f, 45f, 22.5f, 67.5f)) {
+                    c.save()
+                    c.rotate(angle, x, y)
+                    c.drawRect(x - d, y - d, x + d, y + d, paint(if (angle % 45f == 0f) primary else tertiary, 70, 2f))
+                    c.restore()
+                }
+            }
+            PlayerStyle.CYBERPUNK -> for (i in 0 until 9) {
+                val bw = w / 9
+                val bh = h * (0.14f + (i * 37 % 7) * 0.035f)
+                c.drawRect(i * bw + 2f, h - bh, (i + 1) * bw - 2f, h, paint(tertiary, 45))
+                c.drawRect(i * bw + bw * 0.3f, h - bh + 8f, i * bw + bw * 0.7f, h - bh + 12f, paint(primary, 150))
+            }
+            PlayerStyle.COFFEE -> for (i in 0 until 10) {
+                val x = w * ((i * 0.381f) % 1f)
+                val y = h * ((i * 0.617f) % 1f)
+                c.save()
+                c.rotate(i * 47f, x, y)
+                c.drawOval(RectF(x - unit * 0.03f, y - unit * 0.045f, x + unit * 0.03f, y + unit * 0.045f), paint(primary, 55))
+                c.restore()
+            }
+            PlayerStyle.MOONLIGHT -> {
+                dots(c, w, h, 40, 0xFFFFFFFF.toInt(), 130, unit * 0.01f)
+                c.drawCircle(w * 0.86f, h * 0.2f, unit * 0.17f, paint(primary, 45))
+                c.drawCircle(w * 0.86f, h * 0.2f, unit * 0.1f, paint(primary, 190))
+            }
+            PlayerStyle.RAINBOW -> rainbowColors.forEachIndexed { i, color ->
+                c.drawCircle(w / 2, h * 1.05f, w * (0.6f - i * 0.055f), paint(color, 70, w * 0.04f))
+            }
         }
     }
 
@@ -195,6 +228,7 @@ internal object WidgetArt {
                 }
                 c.drawPath(path, paint(primary, 255, 6f))
             }
+            PlayerStyle.COFFEE -> c.drawPath(path, paint(0xFFFFFFFF.toInt(), 255, 14f))
             PlayerStyle.ICE, PlayerStyle.CANDY, PlayerStyle.SAKURA -> c.drawPath(path, paint(0xFFFFFFFF.toInt(), 255, 14f))
             PlayerStyle.MINIMAL, PlayerStyle.IMMERSIVE, PlayerStyle.GLASS -> Unit
             else -> c.drawPath(path, paint(primary, 255, 9f).apply {
@@ -217,7 +251,7 @@ internal object WidgetArt {
             Path.Direction.CW,
         )
         when (style) {
-            PlayerStyle.ROYAL, PlayerStyle.CIRCLE, PlayerStyle.ICE -> path.apply {
+            PlayerStyle.ROYAL, PlayerStyle.CIRCLE, PlayerStyle.ICE, PlayerStyle.CYBERPUNK -> path.apply {
                 val cut = s * 0.28f
                 moveTo(cut, 4f)
                 lineTo(s - cut, 4f)
@@ -234,6 +268,8 @@ internal object WidgetArt {
             PlayerStyle.SAKURA, PlayerStyle.FOREST -> rounded(60f, 22f, 60f, 22f)
             PlayerStyle.OCEAN -> rounded(60f, 60f, 22f, 60f)
             PlayerStyle.LAVA -> rounded(60f, 60f, 34f, 34f)
+            PlayerStyle.PERSIA -> rounded(60f, 60f, 20f, 20f)
+            PlayerStyle.RAINBOW -> rounded(42f, 42f, 42f, 42f)
             PlayerStyle.MINIMAL -> path.addRect(rect, Path.Direction.CW)
             else -> path.addOval(rect, Path.Direction.CW)
         }

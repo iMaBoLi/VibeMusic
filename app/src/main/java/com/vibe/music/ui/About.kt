@@ -32,7 +32,7 @@ private const val TELEGRAM = "https://t.me/TheaBoLi"
 private const val SOURCE = "https://github.com/iMaBoLi/VibeMusic"
 
 private val Features = listOf(
-    "🎨" to "Eighteen themes for the app, player and widgets",
+    "🎨" to "Twenty-three themes for the app, player and widgets",
     "🎧" to "Equalizer, bass boost, speed and pitch",
     "🧩" to "Home screen widgets in five sizes",
     "🔍" to "Search, playlists, favorites and tag editing",

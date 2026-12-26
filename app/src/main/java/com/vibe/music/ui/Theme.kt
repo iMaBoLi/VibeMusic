@@ -74,8 +74,10 @@ val LocalBaseScheme = staticCompositionLocalOf { darkColorScheme() }
 val LocalBaseDark = staticCompositionLocalOf { true }
 
 fun themeFont(style: PlayerStyle): FontFamily = when (style) {
-    PlayerStyle.VINYL, PlayerStyle.SAKURA, PlayerStyle.ROYAL, PlayerStyle.FOREST -> FontFamily.Serif
-    PlayerStyle.CASSETTE, PlayerStyle.CIRCLE, PlayerStyle.MATRIX -> FontFamily.Monospace
+    PlayerStyle.VINYL, PlayerStyle.SAKURA, PlayerStyle.ROYAL, PlayerStyle.FOREST,
+    PlayerStyle.PERSIA, PlayerStyle.COFFEE, PlayerStyle.MOONLIGHT,
+    -> FontFamily.Serif
+    PlayerStyle.CASSETTE, PlayerStyle.CIRCLE, PlayerStyle.MATRIX, PlayerStyle.CYBERPUNK -> FontFamily.Monospace
     else -> FontFamily.Default
 }
 
@@ -91,6 +93,8 @@ fun themeShape(style: PlayerStyle, radius: Int): Shape = when (style) {
     PlayerStyle.ICE -> CutCornerShape((radius / 3).dp)
     PlayerStyle.LAVA -> RoundedCornerShape(radius.dp, radius.dp, (radius / 3).dp, (radius / 3).dp)
     PlayerStyle.CANDY -> RoundedCornerShape((radius * 3 / 2).dp)
+    PlayerStyle.PERSIA -> RoundedCornerShape(radius.dp, radius.dp, (radius / 5).dp, (radius / 5).dp)
+    PlayerStyle.CYBERPUNK -> CutCornerShape(topStart = (radius / 2).dp, bottomEnd = (radius / 2).dp)
     else -> RoundedCornerShape(radius.dp)
 }
 

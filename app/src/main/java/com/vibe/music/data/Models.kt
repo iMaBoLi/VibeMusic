@@ -22,6 +22,7 @@ enum class Palette { AURORA, OCEAN, SUNSET, FOREST, ROSE, GOLD, GRAPE, MONO, DYN
 enum class AppStyle { GLASS, SOLID, NEON, SOFT, MINIMAL }
 enum class PlayerStyle {
     GLASS, VINYL, CASSETTE, IMMERSIVE, CIRCLE, MINIMAL, AURORA, SYNTHWAVE, OCEAN, SAKURA, ROYAL, MATRIX, SUNSET, FOREST, ICE, LAVA, GALAXY, CANDY,
+    PERSIA, CYBERPUNK, COFFEE, MOONLIGHT, RAINBOW,
 }
 enum class VisualizerStyle { BARS, WAVE, RADIAL }
 /** How the app name at the top of the home page is drawn. */

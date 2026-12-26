@@ -33,6 +33,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
@@ -59,6 +60,11 @@ fun playerStyleName(style: PlayerStyle): String = when (style) {
     PlayerStyle.LAVA -> "Lava"
     PlayerStyle.GALAXY -> "Galaxy"
     PlayerStyle.CANDY -> "Candy"
+    PlayerStyle.PERSIA -> "Persia"
+    PlayerStyle.CYBERPUNK -> "Cyberpunk"
+    PlayerStyle.COFFEE -> "Coffee"
+    PlayerStyle.MOONLIGHT -> "Moonlight"
+    PlayerStyle.RAINBOW -> "Rainbow"
 }
 
 fun playerStyleEmoji(style: PlayerStyle): String = when (style) {
@@ -80,6 +86,11 @@ fun playerStyleEmoji(style: PlayerStyle): String = when (style) {
     PlayerStyle.LAVA -> "🌋"
     PlayerStyle.GALAXY -> "🪐"
     PlayerStyle.CANDY -> "🍭"
+    PlayerStyle.PERSIA -> "🕌"
+    PlayerStyle.CYBERPUNK -> "🤖"
+    PlayerStyle.COFFEE -> "☕"
+    PlayerStyle.MOONLIGHT -> "🌙"
+    PlayerStyle.RAINBOW -> "🌈"
 }
 
 /** Every player theme as a small live preview in its own colours. */
@@ -182,6 +193,18 @@ private fun ThemePreview(style: PlayerStyle, primary: Color, tertiary: Color, in
                 drawCircle(art, side * 0.36f, middle)
                 drawOval(primary, Offset(left, middle.y - side * 0.16f), Size(side, side * 0.32f), style = Stroke2)
             }
+            // An eight-pointed star: two squares, one turned.
+            PlayerStyle.PERSIA -> {
+                drawRect(art, Offset(left + side * 0.12f, top + side * 0.12f), Size(side * 0.76f, side * 0.76f))
+                rotate(45f, middle) { drawRect(art, Offset(left + side * 0.12f, top + side * 0.12f), Size(side * 0.76f, side * 0.76f)) }
+            }
+            PlayerStyle.CYBERPUNK -> {
+                cover(0f)
+                drawRect(tertiary, Offset(left - 6f, top + side * 0.7f), Size(side * 0.5f, side * 0.08f))
+            }
+            PlayerStyle.COFFEE -> drawCircle(art, side / 2, middle)
+            PlayerStyle.MOONLIGHT -> drawCircle(art, side * 0.45f, middle)
+            PlayerStyle.RAINBOW -> cover(side * 0.26f)
         }
         val textY = h * 0.66f
         drawRoundRect(ink, Offset(w * 0.24f, textY), Size(w * 0.52f, h * 0.028f), CornerRadius(8f))
