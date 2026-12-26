@@ -12,9 +12,14 @@
 
     $RepoUrl = 'https://github.com/iMaBoLi/VibeMusic.git'
     $GradleVersion = '8.9'
-    $CmdlineToolsZip = 'commandlinetools-win-11076708_latest.zip'
-    $Platform = 'platforms;android-35'
-    $BuildTools = 'build-tools;36.0.0'
+    # Google blocks dl.google.com in some countries, so every download has a second address.
+    $SdkMirrors = 'https://dl.google.com/android/repository', 'https://mirrors.cloud.tencent.com/AndroidSDK',
+        'https://redirector.gvt1.com/edgedl/android/repository'
+    $GradleMirrors = 'https://services.gradle.org/distributions', 'https://mirrors.cloud.tencent.com/gradle'
+    # The checksums prove that a mirror serves the official files.
+    $PlatformZip = @{ Name = 'platform-35_r02.zip'; Sha1 = '0bb560a90a7a2cbd0dd8348224d518b638fe7949'; Path = 'platforms\android-35' }
+    $BuildToolsZip = @{ Name = 'build-tools_r36_windows.zip'; Sha1 = 'f16ccffd34de8790dede813a6c7d8e2c11a27b50'; Path = 'build-tools\36.0.0' }
+    $GradleSha256 = 'd725d707bfabd4dfdc958c624003b3c80accc03f7037b5122c4b1d0ef15cecab'
     $JdkUrl = 'https://api.adoptium.net/v3/binary/latest/17/ga/windows/x64/jdk/hotspot/normal/eclipse'
     $GitUrl = 'https://github.com/git-for-windows/git/releases/download/v2.47.1.windows.1/MinGit-2.47.1-64-bit.zip'
     $TotalSteps = 6
@@ -68,9 +73,9 @@
     }
 
     # Runs a program, shows what it is doing and saves its full output to the log.
-    # View "gradle" shows only the build steps, "quiet" shows only the status line.
+    # View "gradle" shows only the build steps.
     function Invoke-Step {
-        param([string]$Message, [string]$Exe, [string[]]$Arguments, [string]$View = 'normal', [string[]]$InputLines)
+        param([string]$Message, [string]$Exe, [string[]]$Arguments, [string]$View = 'normal')
         Write-Host "      > $Message" -ForegroundColor Cyan
         $ui.Writer.WriteLine("`r`n### $Message")
         $watch = [Diagnostics.Stopwatch]::StartNew()
@@ -93,11 +98,7 @@
             }
             Show-Status $text $watch.Elapsed
         }
-        if ($InputLines) {
-            $InputLines | & $Exe @Arguments 2>&1 | ForEach-Object $handle
-        } else {
-            & $Exe @Arguments 2>&1 | ForEach-Object $handle
-        }
+        & $Exe @Arguments 2>&1 | ForEach-Object $handle
         $code = $LASTEXITCODE
         Clear-Status
         if ($code -ne 0) {
@@ -107,18 +108,33 @@
         Write-Host ("      [ok] {0} ({1})" -f $Message, (Format-Clock $watch.Elapsed)) -ForegroundColor Green
     }
 
-    function Get-Download([string]$Message, [string]$Url, [string]$File) {
+    # Tries each address until one gives the file with the right checksum.
+    function Get-Download([string]$Message, [string[]]$Urls, [string]$File, [string]$Hash, [string]$Algorithm = 'SHA1') {
         Write-Host "      > $Message" -ForegroundColor Cyan
-        $ui.Writer.WriteLine("`r`n### $Message`r`n$Url")
+        $ui.Writer.WriteLine("`r`n### $Message")
         $curl = Get-Command curl.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($curl) {
-            # curl draws its own progress bar.
-            & $curl.Source -fL '-#' --retry 3 -o $File $Url
-            if ($LASTEXITCODE -ne 0) { throw "Download failed (curl exit code $LASTEXITCODE): $Url" }
-        } else {
-            Invoke-WebRequest -Uri $Url -OutFile $File -UseBasicParsing
+        foreach ($url in $Urls) {
+            $ui.Writer.WriteLine($url)
+            if (Test-Path -LiteralPath $File) { Remove-Item -LiteralPath $File -Force }
+            $problem = $null
+            if ($curl) {
+                # curl draws its own progress bar.
+                & $curl.Source -fL '-#' --retry 2 --connect-timeout 20 -o $File $url
+                if ($LASTEXITCODE -ne 0) { $problem = "curl exit code $LASTEXITCODE" }
+            } else {
+                try { Invoke-WebRequest -Uri $url -OutFile $File -UseBasicParsing } catch { $problem = $_.Exception.Message }
+            }
+            if (-not $problem -and $Hash -and (Get-FileHash -LiteralPath $File -Algorithm $Algorithm).Hash -ne $Hash) {
+                $problem = 'the file is damaged (wrong checksum)'
+            }
+            if (-not $problem) {
+                Show-Ok $Message
+                return
+            }
+            $ui.Writer.WriteLine("Failed: $problem")
+            Write-Host "      [!] $(([Uri]$url).Host) did not work ($problem)" -ForegroundColor Yellow
         }
-        Show-Ok $Message
+        throw "Download failed from every address: $($Urls[0]). Check the internet connection or try with a VPN."
     }
 
     function Expand-Zip([string]$Zip, [string]$Destination) {
@@ -269,8 +285,6 @@
         }
 
         Show-Step 'Android SDK'
-        $platformPath = 'platforms\' + $Platform.Split(';')[1]
-        $buildToolsPath = 'build-tools\' + $BuildTools.Split(';')[1]
         # local.properties wins over the environment, so it is checked first.
         $localSdk = $null
         $localProperties = Join-Path $project 'local.properties'
@@ -293,7 +307,7 @@
                 $_ -and (Test-Ascii $_) -and ((Test-Path -LiteralPath (Join-Path $_ 'platforms')) -or (Test-Path -LiteralPath (Join-Path $_ 'cmdline-tools')))
             })
         # A complete SDK first, then an incomplete one that only needs the missing parts.
-        $sdk = $sdks | Where-Object { (Test-Path -LiteralPath (Join-Path $_ $platformPath)) -and (Test-Path -LiteralPath (Join-Path $_ $buildToolsPath)) } | Select-Object -First 1
+        $sdk = $sdks | Where-Object { (Test-Path -LiteralPath (Join-Path $_ $PlatformZip.Path)) -and (Test-Path -LiteralPath (Join-Path $_ $BuildToolsZip.Path)) } | Select-Object -First 1
         $complete = [bool]$sdk
         if (-not $sdk) { $sdk = $sdks | Select-Object -First 1 }
         if (-not $sdk) { $sdk = Join-Path $toolsDir 'android-sdk' }
@@ -303,28 +317,20 @@
         if ($complete) {
             Show-Ok "Using $sdk"
         } else {
-            $found = Get-Item -Path (Join-Path $sdk 'cmdline-tools\*\bin\sdkmanager.bat') -ErrorAction SilentlyContinue | Select-Object -First 1
-            if ($found) {
-                $sdkmanager = $found.FullName
-            } else {
-                $zip = Join-Path $toolsDir 'cmdline-tools.zip'
-                $unpacked = Join-Path $toolsDir 'cmdline-unpack'
-                Get-Download 'Downloading the command line tools' "https://dl.google.com/android/repository/$CmdlineToolsZip" $zip
+            # Only the missing parts, unpacked directly: sdkmanager can only download from dl.google.com.
+            foreach ($package in $PlatformZip, $BuildToolsZip) {
+                $target = Join-Path $sdk $package.Path
+                if (Test-Path -LiteralPath $target) { continue }
+                $zip = Join-Path $toolsDir $package.Name
+                $unpacked = Join-Path $toolsDir 'sdk-unpack'
+                Get-Download "Downloading $($package.Name)" @($SdkMirrors | ForEach-Object { "$_/$($package.Name)" }) $zip $package.Sha1
                 Expand-Zip $zip $unpacked
-                $tools = Join-Path $sdk 'cmdline-tools'
-                New-Item -ItemType Directory -Force -Path $tools | Out-Null
-                $latest = Join-Path $tools 'latest'
-                if (Test-Path -LiteralPath $latest) { Remove-Item -LiteralPath $latest -Recurse -Force }
-                Move-Item -LiteralPath (Join-Path $unpacked 'cmdline-tools') -Destination $latest
+                New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+                # The zip holds one folder with its own name.
+                Move-Item -LiteralPath (Get-ChildItem -LiteralPath $unpacked -Directory | Select-Object -First 1).FullName -Destination $target
                 Remove-Item -LiteralPath $unpacked, $zip -Recurse -Force
-                $sdkmanager = Join-Path $latest 'bin\sdkmanager.bat'
+                Show-Ok "Installed $($package.Path)"
             }
-            Invoke-Step -Message 'Accepting the SDK licenses' -Exe $sdkmanager -Arguments "--sdk_root=$sdk", '--licenses' -View quiet -InputLines (@('y') * 100)
-            # Only what is missing. The inner quotes keep cmd.exe from splitting the names at ";".
-            $packages = @()
-            if (-not (Test-Path -LiteralPath (Join-Path $sdk $platformPath))) { $packages += "`"$Platform`"" }
-            if (-not (Test-Path -LiteralPath (Join-Path $sdk $buildToolsPath))) { $packages += "`"$BuildTools`"" }
-            Invoke-Step -Message 'Installing the missing SDK parts' -Exe $sdkmanager -Arguments (@("--sdk_root=$sdk") + $packages)
         }
 
         Show-Step "Gradle $GradleVersion"
@@ -347,7 +353,8 @@
             $gradleHome = $ownGradle
             $zip = Join-Path $toolsDir 'gradle.zip'
             $unpacked = Join-Path $toolsDir 'gradle-unpack'
-            Get-Download 'Downloading Gradle' "https://services.gradle.org/distributions/gradle-$GradleVersion-bin.zip" $zip
+            $name = "gradle-$GradleVersion-bin.zip"
+            Get-Download 'Downloading Gradle' @($GradleMirrors | ForEach-Object { "$_/$name" }) $zip $GradleSha256 'SHA256'
             Expand-Zip $zip $unpacked
             if (Test-Path -LiteralPath $gradleHome) { Remove-Item -LiteralPath $gradleHome -Recurse -Force }
             Move-Item -LiteralPath (Join-Path $unpacked "gradle-$GradleVersion") -Destination $gradleHome
