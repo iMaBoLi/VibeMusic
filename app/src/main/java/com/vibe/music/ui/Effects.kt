@@ -14,7 +14,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -52,7 +56,35 @@ fun Modifier.nowPlaying(playing: Boolean, radius: Int): Modifier {
     }
 }
 
-/** Little equalizer drawn over the cover of the playing track. */
+/** A very faint equalizer filling the whole card of the playing track, behind its text. */
+@Composable
+fun Modifier.playingWave(playing: Boolean, radius: Int): Modifier {
+    val c = MaterialTheme.colorScheme
+    val theme = LocalVibe.current.theme
+    val phase = if (playing) {
+        rememberInfiniteTransition(label = "wave").animateFloat(
+            0f, (2 * PI).toFloat(), infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Restart), label = "phase",
+        )
+    } else null
+    return drawBehind {
+        // Read while drawing, so the animation does not recompose the row.
+        val at = phase?.value ?: 0.6f
+        val card = Path().apply { addOutline(themeShape(theme, radius).createOutline(size, layoutDirection, this@drawBehind)) }
+        val count = (size.width / 9.dp.toPx()).toInt().coerceAtLeast(1)
+        val step = size.width / count
+        val brush = Brush.verticalGradient(listOf(c.tertiary.copy(alpha = 0.08f), c.primary.copy(alpha = 0.2f)))
+        clipPath(card) {
+            for (i in 0 until count) {
+                // Whole multiples of the phase keep the loop seamless.
+                val level = 0.5f + 0.3f * sin(at + i * 0.55f) + 0.2f * sin(2 * at - i * 1.7f)
+                val h = size.height * (0.12f + 0.73f * level)
+                drawRoundRect(brush, Offset(i * step + step * 0.2f, size.height - h), Size(step * 0.6f, h), CornerRadius(step))
+            }
+        }
+    }
+}
+
+/** Little equalizer shown while the player is playing. */
 @Composable
 fun PlayingBars(playing: Boolean, modifier: Modifier) {
     val phase = if (playing) {

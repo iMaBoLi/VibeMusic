@@ -12,6 +12,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.border
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -49,7 +59,6 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -460,20 +469,19 @@ private fun SongRow(
             .vibeSurface(radius)
             // A soft wash of the accent colour behind the cover, stronger on the playing track.
             .background(Brush.horizontalGradient(listOf(c.primary.copy(alpha = if (current) 0.26f else 0.09f), Color.Transparent)))
-            .then(if (current) Modifier.nowPlaying(playing, radius) else Modifier)
+            .then(if (current) Modifier.nowPlaying(playing, radius).playingWave(playing, radius) else Modifier)
             .combinedClickable(onClick = onClick, onLongClick = onMenu)
             .padding(start = pad, top = pad, bottom = pad, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val coverShape = RoundedCornerShape((vibe.radius * 2 / 3).coerceAtMost(20).dp)
-        if (artwork || current) {
+        if (artwork) {
             Box(
                 Modifier.size(if (vibe.compact) 44.dp else 62.dp)
                     .clip(coverShape)
                     .border(1.dp, c.primary.copy(alpha = if (current) 0.9f else 0.35f), coverShape),
             ) {
-                if (artwork) Artwork(song.uri, Modifier.fillMaxSize(), size = 128)
-                if (current) PlayingBars(playing, Modifier.fillMaxSize())
+                Artwork(song.uri, Modifier.fillMaxSize(), size = 128)
             }
         }
         Column(
@@ -500,7 +508,50 @@ private fun SongRow(
                 if (!vibe.compact) InfoChip(Icons.Rounded.Album, unknownAlbum(song.album), Modifier.weight(1f, fill = false), query, mark)
             }
         }
-        IconButton(onMenu) { Icon(Icons.Rounded.MoreVert, "More", tint = c.onSurfaceVariant) }
+        MoreButton(current, onMenu)
+    }
+}
+
+/** The menu button of a row: three dots in the corner shape of the theme, on a small glass tile. */
+@Composable
+private fun MoreButton(current: Boolean, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val theme = LocalVibe.current.theme
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.85f else 1f, label = "press")
+    val tile = themeShape(theme, 14)
+    val dot = themeShape(theme, 6)
+    Box(
+        Modifier.size(44.dp).clickable(interaction, indication = null, onClickLabel = "More", role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(
+            Modifier.size(width = 30.dp, height = 38.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .clip(tile)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            c.primary.copy(alpha = if (pressed || current) 0.32f else 0.16f),
+                            c.tertiary.copy(alpha = if (pressed || current) 0.2f else 0.07f),
+                        ),
+                    ),
+                )
+                .border(1.dp, c.primary.copy(alpha = if (current) 0.8f else 0.3f), tile)
+                .semantics { contentDescription = "More" },
+        ) {
+            val side = 5.dp.toPx()
+            val outline = dot.createOutline(Size(side, side), layoutDirection, this)
+            listOf(c.primary, lerp(c.primary, c.tertiary, 0.5f), c.tertiary).forEachIndexed { i, color ->
+                translate((size.width - side) / 2, (size.height - side) / 2 + (i - 1) * 8.dp.toPx()) {
+                    drawOutline(outline, color)
+                }
+            }
+        }
     }
 }
 
