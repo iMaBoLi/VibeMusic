@@ -88,6 +88,15 @@ Install [Termux from F-Droid](https://f-droid.org/packages/com.termux/) (the Pla
 pkg install -y curl && curl -fsSL https://raw.githubusercontent.com/iMaBoLi/VibeMusic/main/build-apk-termux.sh | bash
 ```
 
+### On Windows
+On a 64-bit Windows 10 or 11 with about 6 GB of free disk, open PowerShell and run the command below. No administrator rights are needed: Java 17, Git (if missing), the Android SDK and Gradle are downloaded into one folder (`%USERPROFILE%\.vibemusic-build`). The APK is copied to Downloads. Run it again to update.
+
+```powershell
+irm https://raw.githubusercontent.com/iMaBoLi/VibeMusic/main/build-apk.ps1 | iex
+```
+
+Inside a clone of this repository, run `powershell -ExecutionPolicy Bypass -File build-apk.ps1`.
+
 ### With your own tools
 With the tools already installed (JDK 17, Android SDK 35 and Gradle 8.9):
 
