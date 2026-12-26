@@ -25,6 +25,8 @@ enum class PlayerStyle {
     PERSIA, CYBERPUNK, COFFEE, MOONLIGHT, RAINBOW,
 }
 enum class VisualizerStyle { BARS, WAVE, RADIAL }
+/** How the playback buttons are arranged on the player screen. */
+enum class PlayerLayout(val label: String) { CLASSIC("Classic"), ARC("Arc"), ONE_ROW("One row"), STACKED("Big buttons"), ONE_HAND("One hand") }
 /** How the app name at the top of the home page is drawn. */
 enum class TitleStyle { GRADIENT, NEON, OUTLINE, BADGE, RETRO, TYPEWRITER, WAVE, SPACED, CAPSULE, AURORA, SHIMMER, GLITCH, EXTRUDED, BOUNCE, EQUALIZER, STACKED, DUO, SUNSET, FIRE, ICE, GOLD, CHROME, CANDY, VINYL, CYBER, SIGNATURE, GALAXY }
 
@@ -35,6 +37,7 @@ data class Settings(
     /** The theme of the whole app and the player. */
     val playerStyle: PlayerStyle = PlayerStyle.GLASS,
     val titleStyle: TitleStyle = TitleStyle.GRADIENT,
+    val playerLayout: PlayerLayout = PlayerLayout.CLASSIC,
     val amoled: Boolean = false,
     val cornerRadius: Int = 22,
     val fontScale: Float = 1f,

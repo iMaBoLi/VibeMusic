@@ -93,7 +93,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.rounded.Equalizer
 import com.vibe.music.MainViewModel
+import com.vibe.music.data.PlayerLayout
 import com.vibe.music.data.PlayerStyle
+import androidx.compose.foundation.layout.offset
 import com.vibe.music.playback.PlayerState
 import androidx.media3.common.Player
 import kotlinx.coroutines.delay
@@ -284,8 +286,15 @@ private fun PlayerBody(
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     AppTitle(settings.titleStyle)
                 }
-                // Balances the close button, so the name stays centred.
-                Spacer(Modifier.size(44.dp))
+                // Each tap moves to the next arrangement of the buttons.
+                ThemedButton(
+                    style, icons.style, "Button layout",
+                    {
+                        val layouts = PlayerLayout.entries
+                        model.store.edit { it.copy(playerLayout = layouts[(it.playerLayout.ordinal + 1) % layouts.size]) }
+                    },
+                    44.dp, trigger = settings.playerLayout.ordinal,
+                )
             }
 
             // The cover takes whatever height is left, so the controls always reach the bottom.
@@ -361,9 +370,13 @@ private fun PlayerBody(
             }
 
             Spacer(Modifier.height(8.dp))
-            SeekBar(style, position, state.duration) { model.player.seekTo(it) }
+            SeekBar(style, position, state.duration, state.playing && visible) { model.player.seekTo(it) }
             Spacer(Modifier.height(12.dp))
-            Controls(model, state, style)
+            AnimatedContent(
+                settings.playerLayout,
+                transitionSpec = { fadeIn(tween(300)) + scaleIn(tween(300), 0.9f) togetherWith fadeOut(tween(150)) },
+                label = "layout",
+            ) { layout -> Controls(model, state, style, layout) }
             Spacer(Modifier.height(16.dp))
 
             val favorite = track.id in user.favorites
@@ -504,13 +517,15 @@ private fun CircleCover(uri: android.net.Uri?, progress: Float, modifier: Modifi
 }
 
 @Composable
-private fun SeekBar(style: PlayerStyle, position: Long, duration: Long, onSeek: (Long) -> Unit) {
+private fun SeekBar(style: PlayerStyle, position: Long, duration: Long, playing: Boolean, onSeek: (Long) -> Unit) {
+    // One turn a second; the track reads it only while drawing.
+    val phase = rememberSpin(playing, 360f)
     var dragging by remember { mutableStateOf<Float?>(null) }
     val max = duration.coerceAtLeast(1).toFloat()
     val value = dragging ?: position.toFloat().coerceIn(0f, max)
     Column(Modifier.fillMaxWidth()) {
         ThemedSeekTrack(
-            style, value / max,
+            style, value / max, phase,
             onDrag = { dragging = it * max },
             onDone = {
                 dragging?.let { onSeek(it.toLong()) }
@@ -525,29 +540,90 @@ private fun SeekBar(style: PlayerStyle, position: Long, duration: Long, onSeek: 
 }
 
 @Composable
-private fun Controls(model: MainViewModel, state: PlayerState, style: PlayerStyle) {
+private fun Controls(model: MainViewModel, state: PlayerState, style: PlayerStyle, layout: PlayerLayout) {
     val icons = playerIcons(style)
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            ThemedButton(style, icons.shuffle, "Shuffle", { model.player.toggleShuffle() }, on = state.shuffle)
-            ThemedButton(style, icons.previous, "Previous", { model.player.previous() }, 60.dp)
-            ThemedButton(
-                style, if (state.playing) icons.pause else icons.play, "Play or pause",
-                { model.player.toggle() }, 84.dp, on = state.playing, primary = true,
-            )
-            ThemedButton(style, icons.next, "Next", { model.player.next() }, 60.dp)
-            ThemedButton(
-                style,
-                if (state.repeat == Player.REPEAT_MODE_ONE) icons.repeatOne else icons.repeat,
-                "Repeat",
-                { model.player.cycleRepeat() },
-                on = state.repeat != Player.REPEAT_MODE_OFF,
-            )
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(72.dp)) {
-            ThemedButton(style, icons.back, "Back 10s", { model.player.seekBy(-10_000) })
-            ThemedButton(style, icons.forward, "Forward 10s", { model.player.seekBy(10_000) })
+
+    @Composable
+    fun shuffle(size: Dp = 48.dp) =
+        ThemedButton(style, icons.shuffle, "Shuffle", { model.player.toggleShuffle() }, size, on = state.shuffle)
+
+    @Composable
+    fun repeat(size: Dp = 48.dp) = ThemedButton(
+        style,
+        if (state.repeat == Player.REPEAT_MODE_ONE) icons.repeatOne else icons.repeat,
+        "Repeat",
+        { model.player.cycleRepeat() },
+        size,
+        on = state.repeat != Player.REPEAT_MODE_OFF,
+    )
+
+    @Composable
+    fun previous(size: Dp = 60.dp) = ThemedButton(style, icons.previous, "Previous", { model.player.previous() }, size)
+
+    @Composable
+    fun next(size: Dp = 60.dp) = ThemedButton(style, icons.next, "Next", { model.player.next() }, size)
+
+    @Composable
+    fun play(size: Dp = 84.dp) = ThemedButton(
+        style, if (state.playing) icons.pause else icons.play, "Play or pause",
+        { model.player.toggle() }, size, on = state.playing, primary = true,
+    )
+
+    @Composable
+    fun back(size: Dp = 48.dp) = ThemedButton(style, icons.back, "Back 10s", { model.player.seekBy(-10_000) }, size)
+
+    @Composable
+    fun forward(size: Dp = 48.dp) = ThemedButton(style, icons.forward, "Forward 10s", { model.player.seekBy(10_000) }, size)
+
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Smaller buttons on narrow screens, so a full row always fits.
+        val k = (maxWidth / 320.dp).coerceAtMost(1f)
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            when (layout) {
+                PlayerLayout.CLASSIC -> {
+                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                        shuffle(); previous(); play(); next(); repeat()
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(72.dp)) { back(); forward() }
+                }
+                // A smile: the outer buttons sit higher than play.
+                PlayerLayout.ARC -> {
+                    Row(Modifier.fillMaxWidth().padding(top = 28.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                        Box(Modifier.offset(y = (-28).dp)) { shuffle() }
+                        Box(Modifier.offset(y = (-6).dp)) { previous() }
+                        Box(Modifier.offset(y = 12.dp)) { play() }
+                        Box(Modifier.offset(y = (-6).dp)) { next() }
+                        Box(Modifier.offset(y = (-28).dp)) { repeat() }
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(150.dp * k)) { back(); forward() }
+                }
+                PlayerLayout.ONE_ROW -> Row(
+                    Modifier.fillMaxWidth().padding(vertical = 12.dp), Arrangement.SpaceBetween, Alignment.CenterVertically,
+                ) {
+                    shuffle(38.dp * k); back(38.dp * k); previous(48.dp * k); play(68.dp * k)
+                    next(48.dp * k); forward(38.dp * k); repeat(38.dp * k)
+                }
+                // The extras on top, three large buttons under the thumb.
+                PlayerLayout.STACKED -> {
+                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly) { shuffle(44.dp); back(44.dp); forward(44.dp); repeat(44.dp) }
+                    Spacer(Modifier.height(14.dp))
+                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
+                        previous(72.dp * k); play(104.dp * k); next(72.dp * k)
+                    }
+                }
+                // Play sits at the right edge, within reach of one thumb.
+                PlayerLayout.ONE_HAND -> {
+                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { shuffle(); repeat(); back(); forward() }
+                    Spacer(Modifier.height(14.dp))
+                    Row(
+                        Modifier.fillMaxWidth(), Arrangement.spacedBy(20.dp * k, Alignment.End), Alignment.CenterVertically,
+                    ) {
+                        previous(60.dp * k); next(60.dp * k); play(96.dp * k)
+                    }
+                }
+            }
         }
     }
 }

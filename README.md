@@ -3,7 +3,7 @@
 An offline music player for Android, built with Kotlin, Jetpack Compose and Media3.
 No ads, no account and no internet permission.
 
-**Version:** 1.4.0 (versionCode 12) · **Minimum Android:** 6.0 (API 23) · **Application ID:** `com.vibe.music`
+**Version:** 1.5.0 (versionCode 13) · **Minimum Android:** 6.0 (API 23) · **Application ID:** `com.vibe.music`
 
 ## Features
 
@@ -32,6 +32,8 @@ No ads, no account and no internet permission.
 
 ### Player
 - The player follows the app theme, with its own cover, seek bar, icons and button animations
+- Five button layouts: classic, arc, one row, big buttons, one hand
+- An animated seek bar in every theme
 - Live visualizer in three modes: bars, wave, radial
 - Swipe the cover for previous or next, double tap to jump 10 seconds
 - Lyrics: edit, import LRC files, line-by-line sync and tap to seek
@@ -44,6 +46,8 @@ No ads, no account and no internet permission.
 - Glass theme: five app styles: Glass, Solid, Neon, Soft, Minimal
 - Light, dark, system and pure black AMOLED modes
 - Adjustable corner radius, text size and compact list
+
+- Eight app icons to choose from
 
 ### Widgets
 | Widget | Size | Controls |
@@ -107,7 +111,7 @@ With the tools already installed (JDK 17, Android SDK 35 and Gradle 8.9):
 gradle assembleRelease
 ```
 
-Output: `app/build/outputs/apk/release/VibeMusic-v1.4.0-release.apk`
+Output: `app/build/outputs/apk/release/VibeMusic-v1.5.0-release.apk`
 
 ### Release signing
 Without your own key, the APK is signed with the debug key. That key differs between machines, so a new build will not install over an older one.

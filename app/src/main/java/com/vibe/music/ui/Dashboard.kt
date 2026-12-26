@@ -68,6 +68,7 @@ import androidx.compose.ui.geometry.Size
 import com.vibe.music.MainViewModel
 import com.vibe.music.data.AppStyle
 import com.vibe.music.data.Palette
+import com.vibe.music.data.PlayerLayout
 import com.vibe.music.data.PlayerStyle
 import com.vibe.music.data.Settings
 import com.vibe.music.data.ThemeMode
@@ -211,6 +212,7 @@ private fun Look(model: MainViewModel, s: Settings) {
     Card("App theme") {
         ThemeGrid(s.playerStyle) { v -> edit { it.copy(playerStyle = v) } }
     }
+    Card("App icon") { AppIconPicker() }
     Card("Mode") {
         Text("Used by the Glass and Minimal themes.", style = MaterialTheme.typography.bodySmall)
         Choices(ThemeMode.entries, s.themeMode, {
@@ -300,6 +302,10 @@ private fun PlayerSettings(model: MainViewModel, s: Settings) {
         Range("Double-tap jump", s.doubleTapSeconds.toFloat(), 5f..30f, "${s.doubleTapSeconds} sec") { v ->
             edit { it.copy(doubleTapSeconds = v.roundToInt()) }
         }
+    }
+    Card("Player buttons") {
+        Text("How the buttons are arranged; the button at the top of the player changes it too.", style = MaterialTheme.typography.bodySmall)
+        Choices(PlayerLayout.entries, s.playerLayout, { it.label }) { v -> edit { it.copy(playerLayout = v) } }
     }
     Card("Visualizer") {
         Toggle("Show visualizer", s.visualizer) { v -> edit { it.copy(visualizer = v) } }

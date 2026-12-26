@@ -42,6 +42,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -492,9 +494,12 @@ fun ThemedButton(
     }
 }
 
-/** A seek bar drawn in the language of the theme. Tap or drag anywhere on it. */
+/**
+ * A seek bar drawn and animated in the language of the theme. Tap or drag anywhere on it.
+ * [phase] turns from 0 to 360 once a second while music plays.
+ */
 @Composable
-fun ThemedSeekTrack(style: PlayerStyle, fraction: Float, onDrag: (Float) -> Unit, onDone: () -> Unit) {
+fun ThemedSeekTrack(style: PlayerStyle, fraction: Float, phase: State<Float>, onDrag: (Float) -> Unit, onDone: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val drag by rememberUpdatedState(onDrag)
     val done by rememberUpdatedState(onDone)
@@ -517,186 +522,303 @@ fun ThemedSeekTrack(style: PlayerStyle, fraction: Float, onDrag: (Float) -> Unit
         val w = size.width
         val mid = size.height / 2
         val x = w * fraction.coerceIn(0f, 1f)
+        val knob = Offset(x, mid)
+        // f runs 0..1 and p runs 0..2π each second.
+        val f = phase.value / 360f
+        val p = f * 2f * PI.toFloat()
+        val beat = (sin(p) + 1f) / 2f
         fun line(color: Color, end: Float, width: Dp) =
             drawLine(color, Offset(0f, mid), Offset(end, mid), width.toPx(), StrokeCap.Round)
+        fun polar(angle: Float, radius: Float) = Offset(cos(angle), sin(angle)) * radius
+        /** A colour band that flows along the played part. */
+        fun flow(colors: List<Color>, width: Dp) {
+            if (x <= 0) return
+            val span = 120.dp.toPx()
+            drawLine(
+                Brush.horizontalGradient(colors, f * span, f * span + span, TileMode.Repeated),
+                Offset(0f, mid), knob, width.toPx(), StrokeCap.Round,
+            )
+        }
+        /** Dots that leave the knob and fade, going up (-1) or down (1). */
+        fun rise(color: Color, count: Int, radius: Dp, direction: Float) {
+            for (i in 0 until count) {
+                val t = (f + i.toFloat() / count) % 1f
+                val drift = sin(t * 6f + i * 2f) * 7.dp.toPx()
+                drawCircle(color.copy(alpha = 1f - t), radius.toPx() * (1f - t * 0.5f), Offset(x + drift, mid + direction * t * 26.dp.toPx()))
+            }
+        }
         val rest = c.onBackground.copy(alpha = 0.2f)
         when (style) {
             PlayerStyle.PERSIA -> {
                 line(rest, w, 3.dp)
                 line(c.primary, x, 4.dp)
+                var at = 16.dp.toPx()
+                var i = 0
+                while (at < x - 14.dp.toPx()) {
+                    val r = (2f + 2f * (sin(p - i * 0.8f) + 1f) / 2f).dp.toPx()
+                    rotate(45f, Offset(at, mid)) { drawRect(c.tertiary, Offset(at - r, mid - r), Size(r * 2, r * 2)) }
+                    at += 24.dp.toPx()
+                    i++
+                }
                 val d = 9.dp.toPx()
-                for (turn in listOf(0f, 45f)) rotate(turn, Offset(x, mid)) {
+                // Two squares make an eight-pointed star that turns slowly.
+                for (turn in listOf(0f, 45f)) rotate(turn + f * 90f, knob) {
                     drawRect(c.tertiary, Offset(x - d * 0.8f, mid - d * 0.8f), Size(d * 1.6f, d * 1.6f))
                 }
-                drawCircle(c.primary, 3.dp.toPx(), Offset(x, mid))
+                drawCircle(c.primary, (3f + beat * 2f).dp.toPx(), knob)
             }
             PlayerStyle.CYBERPUNK -> {
+                // A glitch jumps twice a second.
+                val glitch = if ((f * 8).toInt() % 4 == 0) 4.dp.toPx() else 0f
                 drawRect(rest, Offset(0f, mid - 3.dp.toPx()), Size(w, 6.dp.toPx()))
                 drawRect(c.primary, Offset(0f, mid - 5.dp.toPx()), Size(x, 10.dp.toPx()))
-                drawRect(c.tertiary, Offset(0f, mid + 8.dp.toPx()), Size(x, 2.dp.toPx()))
-                drawRect(c.tertiary, Offset(x - 3.dp.toPx(), mid - 12.dp.toPx()), Size(6.dp.toPx(), 24.dp.toPx()))
+                drawRect(c.tertiary, Offset(glitch, mid + 8.dp.toPx()), Size(x, 2.dp.toPx()))
+                drawRect(Color.White.copy(alpha = 0.7f), Offset((x - 16.dp.toPx()).coerceAtLeast(0f) * f, mid - 5.dp.toPx()), Size(14.dp.toPx().coerceAtMost(x), 10.dp.toPx()))
+                drawRect(c.tertiary, Offset(x - 3.dp.toPx() - glitch, mid - 12.dp.toPx()), Size(6.dp.toPx(), 24.dp.toPx()))
+                if (glitch > 0f) drawRect(c.primary, Offset(x + glitch, mid - 8.dp.toPx()), Size(4.dp.toPx(), 8.dp.toPx()))
             }
-            // A coffee bean on a warm line.
+            // A coffee bean on a warm line, with steam.
             PlayerStyle.COFFEE -> {
                 line(rest, w, 6.dp)
                 line(c.primary, x, 6.dp)
                 drawOval(c.primary, Offset(x - 8.dp.toPx(), mid - 11.dp.toPx()), Size(16.dp.toPx(), 22.dp.toPx()))
                 drawLine(c.background, Offset(x + 2.dp.toPx(), mid - 8.dp.toPx()), Offset(x - 2.dp.toPx(), mid + 8.dp.toPx()), 2.dp.toPx(), StrokeCap.Round)
+                rise(c.tertiary, 4, 3.5.dp, -1f)
             }
-            // A crescent moon.
+            // A crescent moon that breathes among twinkling stars.
             PlayerStyle.MOONLIGHT -> {
+                for (i in 0 until 12) drawCircle(
+                    c.onBackground.copy(alpha = (sin(p + i * 1.7f) + 1f) / 2f),
+                    (1f + i % 2).dp.toPx(), Offset(w * (i + 0.5f) / 12f, mid + (if (i % 2 == 0) -11 else 11).dp.toPx()),
+                )
                 line(rest, w, 2.dp)
                 line(c.primary, x, 3.dp)
-                drawCircle(c.primary.copy(alpha = 0.25f), 15.dp.toPx(), Offset(x, mid))
-                drawCircle(c.primary, 9.dp.toPx(), Offset(x, mid))
+                drawCircle(c.primary.copy(alpha = 0.25f), (13f + beat * 5f).dp.toPx(), knob)
+                drawCircle(c.primary, 9.dp.toPx(), knob)
                 drawCircle(c.background, 7.dp.toPx(), Offset(x + 4.dp.toPx(), mid - 3.dp.toPx()))
             }
             PlayerStyle.RAINBOW -> {
                 line(rest, w, 8.dp)
-                if (x > 0) drawLine(
-                    Brush.horizontalGradient(rainbow, 0f, w), Offset(0f, mid), Offset(x, mid), 8.dp.toPx(), StrokeCap.Round,
-                )
-                drawCircle(Color.White, 9.dp.toPx(), Offset(x, mid))
+                flow(rainbow, 8.dp)
+                val color = rainbow[(f * (rainbow.size - 1)).toInt().coerceIn(0, rainbow.size - 2)]
+                drawCircle(color.copy(alpha = 0.4f), (12f + beat * 5f).dp.toPx(), knob)
+                drawCircle(Color.White, 9.dp.toPx(), knob)
             }
+            // A light sweeps over the glass and the knob sends out a ring.
             PlayerStyle.GLASS -> {
                 line(rest, w, 10.dp)
-                if (x > 0) line(c.primary, x, 10.dp)
-                drawCircle(Color.White, 9.dp.toPx(), Offset(x, mid))
+                if (x > 0) {
+                    line(c.primary, x, 10.dp)
+                    val shine = f * x
+                    drawLine(
+                        Color.White.copy(alpha = 0.55f * sin(f * PI.toFloat())),
+                        Offset((shine - 18.dp.toPx()).coerceAtLeast(0f), mid), Offset(shine, mid), 6.dp.toPx(), StrokeCap.Round,
+                    )
+                }
+                drawCircle(Color.White.copy(alpha = 1f - f), (9f + f * 9f).dp.toPx(), knob, style = Stroke(2.dp.toPx()))
+                drawCircle(Color.White, 9.dp.toPx(), knob)
             }
+            // The knob is a small record that spins.
             PlayerStyle.VINYL -> {
                 for (i in -1..1) drawLine(rest, Offset(0f, mid + i * 4.dp.toPx()), Offset(w, mid + i * 4.dp.toPx()), 1.dp.toPx())
                 line(c.primary, x, 3.dp)
-                drawCircle(c.primary, 10.dp.toPx(), Offset(x, mid))
-                drawCircle(c.background, 3.dp.toPx(), Offset(x, mid))
+                drawCircle(Color(0xFF101012), 13.dp.toPx(), knob)
+                drawCircle(c.primary, 13.dp.toPx(), knob, style = Stroke(1.5.dp.toPx()))
+                drawCircle(c.primary, 5.dp.toPx(), knob)
+                for (i in 0 until 2) drawLine(
+                    Color.White.copy(alpha = 0.6f), knob + polar(p + i * PI.toFloat(), 7.dp.toPx()),
+                    knob + polar(p + i * PI.toFloat(), 11.dp.toPx()), 2.dp.toPx(), StrokeCap.Round,
+                )
+                drawCircle(c.background, 1.5.dp.toPx(), knob)
             }
+            // The tape blocks jump like a level meter.
             PlayerStyle.CASSETTE -> {
                 val step = w / 30
-                for (i in 0 until 30) drawRect(
-                    if (i * step < x) c.primary else rest,
-                    Offset(i * step, mid - 8.dp.toPx()), Size(step * 0.7f, 16.dp.toPx()),
-                )
+                for (i in 0 until 30) {
+                    val played = i * step < x
+                    val h = if (played) (12f + 10f * (sin(p * 2 + i * 0.9f) + 1f) / 2f).dp.toPx() else 16.dp.toPx()
+                    drawRect(if (played) c.primary else rest, Offset(i * step, mid - h / 2), Size(step * 0.7f, h))
+                }
             }
+            // Ripples spread from the knob.
             PlayerStyle.IMMERSIVE -> {
                 line(rest, w, 3.dp)
                 line(c.primary, x, 3.dp)
-                drawCircle(c.primary.copy(alpha = 0.3f), 12.dp.toPx(), Offset(x, mid))
-                drawCircle(c.primary, 5.dp.toPx(), Offset(x, mid))
+                for (i in 0 until 3) {
+                    val t = (f + i / 3f) % 1f
+                    drawCircle(c.primary.copy(alpha = 1f - t), (5f + 15f * t).dp.toPx(), knob, style = Stroke(1.5.dp.toPx()))
+                }
+                drawCircle(c.primary, 5.dp.toPx(), knob)
             }
+            // A travelling neon wave.
             PlayerStyle.CIRCLE -> {
                 val path = Path().apply {
-                    moveTo(0f, mid)
+                    moveTo(0f, mid + sin(-p) * 7.dp.toPx())
                     var at = 0f
                     while (at <= x) {
-                        lineTo(at, mid + sin(at / 9.dp.toPx()) * 7.dp.toPx())
+                        lineTo(at, mid + sin(at / 9.dp.toPx() - p) * 7.dp.toPx())
                         at += 3f
                     }
                 }
-                drawLine(rest, Offset(x, mid), Offset(w, mid), 2.dp.toPx())
+                drawLine(rest, knob, Offset(w, mid), 2.dp.toPx())
                 drawPath(path, Brush.horizontalGradient(listOf(c.tertiary, c.primary)), style = Stroke(4.dp.toPx(), cap = StrokeCap.Round))
+                drawRoundRect(c.primary.copy(alpha = 0.3f * beat), Offset(x - 7.dp.toPx(), mid - 16.dp.toPx()), Size(14.dp.toPx(), 32.dp.toPx()), CornerRadius(16f))
                 drawRoundRect(c.primary, Offset(x - 3.dp.toPx(), mid - 12.dp.toPx()), Size(6.dp.toPx(), 24.dp.toPx()), CornerRadius(8f))
             }
+            // A single dot runs along the played line.
             PlayerStyle.MINIMAL -> {
                 drawLine(rest, Offset(0f, mid), Offset(w, mid), 1.dp.toPx())
-                drawLine(c.primary, Offset(0f, mid), Offset(x, mid), 2.dp.toPx())
-                drawLine(c.primary, Offset(x, mid - 9.dp.toPx()), Offset(x, mid + 9.dp.toPx()), 2.dp.toPx())
+                drawLine(c.primary, Offset(0f, mid), knob, 2.dp.toPx())
+                drawCircle(c.primary, 3.dp.toPx(), Offset(f * x, mid))
+                val h = (6f + 6f * beat).dp.toPx()
+                drawLine(c.primary, Offset(x, mid - h), Offset(x, mid + h), 2.dp.toPx())
             }
+            // A turning snowflake that sheds snow.
             PlayerStyle.ICE -> {
                 line(rest, w, 4.dp)
                 line(c.primary, x, 4.dp)
                 for (i in 0 until 3) {
-                    val a = PI * i / 3
-                    val arm = Offset(cos(a).toFloat(), sin(a).toFloat()) * 12.dp.toPx()
-                    drawLine(c.primary, Offset(x, mid) - arm, Offset(x, mid) + arm, 3.dp.toPx(), StrokeCap.Round)
+                    val arm = polar(PI.toFloat() * i / 3 + p / 6, 12.dp.toPx())
+                    drawLine(c.primary, knob - arm, knob + arm, 3.dp.toPx(), StrokeCap.Round)
                 }
+                rise(c.primary, 4, 2.5.dp, 1f)
             }
-            PlayerStyle.LAVA, PlayerStyle.SUNSET -> {
+            // Bubbles boil off the molten bar.
+            PlayerStyle.LAVA -> {
                 line(rest, w, 8.dp)
-                if (x > 0) drawLine(
-                    Brush.horizontalGradient(listOf(c.tertiary, c.primary), 0f, x.coerceAtLeast(1f)),
-                    Offset(0f, mid), Offset(x, mid), 8.dp.toPx(), StrokeCap.Round,
-                )
-                drawCircle(c.primary.copy(alpha = 0.35f), 15.dp.toPx(), Offset(x, mid))
-                drawCircle(c.tertiary, 8.dp.toPx(), Offset(x, mid))
+                flow(listOf(c.primary, c.tertiary, c.primary), 8.dp)
+                for (i in 0 until 9) {
+                    val t = (f + i * 0.37f) % 1f
+                    drawCircle(c.tertiary.copy(alpha = 1f - t), (3f * (1f - t) + 1f).dp.toPx(), Offset(x * (i + 0.5f) / 9f, mid - t * 16.dp.toPx()))
+                }
+                drawCircle(c.primary.copy(alpha = 0.35f), (13f + beat * 5f).dp.toPx(), knob)
+                drawCircle(c.tertiary, 8.dp.toPx(), knob)
             }
+            // A sun with turning rays.
+            PlayerStyle.SUNSET -> {
+                line(rest, w, 8.dp)
+                flow(listOf(c.tertiary, c.primary, c.tertiary), 8.dp)
+                for (i in 0 until 8) {
+                    val a = PI.toFloat() / 4 * i + p / 8
+                    drawLine(c.primary, knob + polar(a, 11.dp.toPx()), knob + polar(a, (14f + 3f * beat).dp.toPx()), 2.dp.toPx(), StrokeCap.Round)
+                }
+                drawCircle(c.tertiary, 8.dp.toPx(), knob)
+            }
+            // Leaves sway on the vine.
             PlayerStyle.FOREST -> {
                 line(rest, w, 3.dp)
                 line(c.primary, x, 5.dp)
                 var at = 14.dp.toPx()
                 var up = true
+                var i = 0
                 while (at < x) {
-                    drawOval(c.tertiary, Offset(at - 3.dp.toPx(), mid + if (up) -10.dp.toPx() else 2.dp.toPx()), Size(6.dp.toPx(), 8.dp.toPx()))
+                    rotate(sin(p + i) * 28f, Offset(at, mid)) {
+                        drawOval(c.tertiary, Offset(at - 3.dp.toPx(), mid + if (up) -11.dp.toPx() else 1.dp.toPx()), Size(6.dp.toPx(), 10.dp.toPx()))
+                    }
                     up = !up
+                    i++
                     at += 22.dp.toPx()
                 }
-                drawCircle(c.primary, 9.dp.toPx(), Offset(x, mid))
+                drawCircle(c.primary.copy(alpha = 1f - f), (9f + f * 8f).dp.toPx(), knob, style = Stroke(1.5.dp.toPx()))
+                drawCircle(c.primary, 9.dp.toPx(), knob)
             }
+            // Twinkling stars and a planet with a moon in orbit.
             PlayerStyle.GALAXY -> {
-                for (i in 0..30) drawCircle(rest, (1 + i % 3).dp.toPx(), Offset(w * i / 30f, mid + ((i * 7) % 5 - 2).dp.toPx()))
+                for (i in 0..30) drawCircle(
+                    c.onBackground.copy(alpha = 0.1f + 0.5f * (sin(p + i * 2.3f) + 1f) / 2f),
+                    (1 + i % 3).dp.toPx(), Offset(w * i / 30f, mid + ((i * 7) % 5 - 2).dp.toPx()),
+                )
                 line(c.primary, x, 3.dp)
-                drawCircle(c.tertiary, 8.dp.toPx(), Offset(x, mid))
+                drawCircle(c.tertiary, 8.dp.toPx(), knob)
                 drawOval(c.primary, Offset(x - 15.dp.toPx(), mid - 4.dp.toPx()), Size(30.dp.toPx(), 8.dp.toPx()), style = Stroke(1.5.dp.toPx()))
+                drawCircle(Color.White, 3.dp.toPx(), knob + Offset(cos(p) * 15.dp.toPx(), sin(p) * 4.dp.toPx()))
             }
+            // Scrolling candy stripes and a bouncing sweet.
             PlayerStyle.CANDY -> {
                 line(rest, w, 14.dp)
                 if (x > 0) line(c.primary, x, 14.dp)
-                var at = 8.dp.toPx()
+                var at = 8.dp.toPx() + f * 14.dp.toPx()
                 while (at < x) {
                     drawLine(Color.White.copy(alpha = 0.6f), Offset(at, mid - 6.dp.toPx()), Offset(at - 6.dp.toPx(), mid + 6.dp.toPx()), 3.dp.toPx())
                     at += 14.dp.toPx()
                 }
-                drawCircle(Color.White, 12.dp.toPx(), Offset(x, mid))
-                drawCircle(c.tertiary, 7.dp.toPx(), Offset(x, mid))
+                val hop = Offset(x, mid - kotlin.math.abs(sin(p)) * 6.dp.toPx())
+                drawCircle(Color.White, 12.dp.toPx(), hop)
+                drawCircle(c.tertiary, 7.dp.toPx(), hop)
             }
-            PlayerStyle.AURORA, PlayerStyle.SYNTHWAVE -> {
-                val thick = if (style == PlayerStyle.AURORA) 6.dp else 12.dp
-                line(rest, w, thick)
-                if (x > 0) drawLine(
-                    Brush.horizontalGradient(listOf(c.tertiary, c.primary), 0f, x.coerceAtLeast(1f)),
-                    Offset(0f, mid), Offset(x, mid), thick.toPx(), StrokeCap.Round,
-                )
-                drawCircle(c.primary.copy(alpha = 0.3f), 14.dp.toPx(), Offset(x, mid))
-                drawCircle(Color.White, 7.dp.toPx(), Offset(x, mid))
+            PlayerStyle.AURORA -> {
+                line(rest, w, 6.dp)
+                if (x > 0) line(c.primary.copy(alpha = 0.15f + 0.25f * beat), x, 16.dp)
+                flow(listOf(c.tertiary, c.primary, c.tertiary), 6.dp)
+                drawCircle(c.primary.copy(alpha = 0.3f), (11f + beat * 7f).dp.toPx(), knob)
+                drawCircle(Color.White, 7.dp.toPx(), knob)
             }
+            // Retro slats rush along a neon bar.
+            PlayerStyle.SYNTHWAVE -> {
+                line(rest, w, 12.dp)
+                flow(listOf(c.tertiary, c.primary, c.tertiary), 12.dp)
+                var at = f * 12.dp.toPx()
+                while (at < x) {
+                    drawLine(c.background, Offset(at, mid - 6.dp.toPx()), Offset(at, mid + 6.dp.toPx()), 2.dp.toPx())
+                    at += 12.dp.toPx()
+                }
+                drawCircle(c.tertiary.copy(alpha = 1f - f), (7f + f * 12f).dp.toPx(), knob, style = Stroke(2.dp.toPx()))
+                drawCircle(Color.White, 7.dp.toPx(), knob)
+            }
+            // The played part is moving water with bubbles.
             PlayerStyle.OCEAN -> {
-                // The played part is water, the rest is flat.
                 val path = Path().apply {
-                    moveTo(0f, mid)
+                    moveTo(0f, mid + sin(x / 14.dp.toPx() - p) * 5.dp.toPx())
                     var at = 0f
                     while (at <= x) {
-                        lineTo(at, mid + sin((x - at) / 14.dp.toPx()) * 5.dp.toPx())
+                        lineTo(at, mid + sin((x - at) / 14.dp.toPx() - p) * 5.dp.toPx())
                         at += 3f
                     }
                 }
-                drawLine(rest, Offset(x, mid), Offset(w, mid), 4.dp.toPx(), StrokeCap.Round)
+                drawLine(rest, knob, Offset(w, mid), 4.dp.toPx(), StrokeCap.Round)
                 drawPath(path, c.primary, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round))
-                drawCircle(c.primary, 9.dp.toPx(), Offset(x, mid))
+                rise(c.primary, 3, 3.dp, -1f)
+                drawCircle(c.primary, 9.dp.toPx(), knob)
                 drawCircle(Color.White, 3.dp.toPx(), Offset(x - 2.dp.toPx(), mid - 2.dp.toPx()))
             }
+            // A spinning blossom that drops petals.
             PlayerStyle.SAKURA -> {
                 val step = w / 40
                 for (i in 0..40) drawCircle(if (i * step <= x) c.primary else rest, 2.5.dp.toPx(), Offset(i * step, mid))
+                rise(c.primary, 4, 4.dp, 1f)
                 for (i in 0 until 5) {
-                    val a = 2 * PI * i / 5 - PI / 2
-                    drawCircle(c.primary, 6.dp.toPx(), Offset(x, mid) + Offset(cos(a).toFloat(), sin(a).toFloat()) * 7.dp.toPx())
+                    val a = 2 * PI.toFloat() * i / 5 - PI.toFloat() / 2 + p / 5
+                    drawCircle(c.primary, 6.dp.toPx(), knob + polar(a, 7.dp.toPx()))
                 }
-                drawCircle(Color(0xFFFFD45C), 4.dp.toPx(), Offset(x, mid))
+                drawCircle(Color(0xFFFFD45C), 4.dp.toPx(), knob)
             }
+            // A jewel with glints circling it.
             PlayerStyle.ROYAL -> {
                 line(rest, w, 1.dp)
                 line(c.primary, x, 3.dp)
-                val d = 9.dp.toPx()
+                if (x > 0) drawCircle(c.tertiary.copy(alpha = sin(f * PI.toFloat())), 3.dp.toPx(), Offset(f * x, mid))
+                val d = (8f + 2f * beat).dp.toPx()
                 drawPath(
                     Path().apply { moveTo(x, mid - d); lineTo(x + d, mid); lineTo(x, mid + d); lineTo(x - d, mid); close() },
                     c.primary,
                 )
+                for (i in 0 until 4) drawCircle(c.tertiary, 1.8.dp.toPx(), knob + polar(p / 2 + PI.toFloat() / 2 * i, 15.dp.toPx()))
             }
+            // Code flickers in the cells and drips from the cursor.
             PlayerStyle.MATRIX -> {
                 val step = w / 48
-                for (i in 0 until 48) drawRect(
-                    if (i * step < x) c.primary else rest,
-                    Offset(i * step, mid - 6.dp.toPx()), Size(step * 0.5f, 12.dp.toPx()),
-                )
-                drawRect(c.onBackground, Offset(x - 2.dp.toPx(), mid - 11.dp.toPx()), Size(5.dp.toPx(), 22.dp.toPx()))
+                for (i in 0 until 48) {
+                    val glow = 0.45f + 0.55f * (sin(p * 2 + i * 2.6f) + 1f) / 2f
+                    drawRect(
+                        if (i * step < x) c.primary.copy(alpha = glow) else rest,
+                        Offset(i * step, mid - 6.dp.toPx()), Size(step * 0.5f, 12.dp.toPx()),
+                    )
+                }
+                for (i in 0 until 3) {
+                    val t = (f + i / 3f) % 1f
+                    drawRect(c.primary.copy(alpha = 1f - t), Offset(x - 2.dp.toPx(), mid + 10.dp.toPx() + t * 16.dp.toPx()), Size(4.dp.toPx(), 5.dp.toPx()))
+                }
+                drawRect(c.onBackground.copy(alpha = if (f < 0.6f) 1f else 0.3f), Offset(x - 2.dp.toPx(), mid - 11.dp.toPx()), Size(5.dp.toPx(), 22.dp.toPx()))
             }
         }
     }
