@@ -79,6 +79,12 @@ show_line() {
     if [[ -z "${line//[[:space:]]/}" ]]; then return 0; fi
     if [[ "$VIEW" == quiet ]]; then return 0; fi
 
+    # While the size is still unknown, curl draws only an animation.
+    if [[ "$line" =~ ^[\#\ =O-]+$ ]]; then
+        STATUS="Downloading"
+        return 0
+    fi
+
     # curl and sdkmanager progress bars: keep only the percentage and what it is doing.
     if [[ "$line" =~ ^[\#\ =O-]*([0-9]+(\.[0-9]+)?)%[[:space:]]*$ ]]; then
         STATUS="Downloading ${BASH_REMATCH[1]}%"
@@ -196,6 +202,10 @@ die() {
     trap - ERR
     printf '\n%s✗ Error:%s %s\n' "$RED$BOLD" "$RESET" "$*" >&2
     if [ -n "$LOG" ] && [ -s "$LOG" ]; then
+        # The real reason is usually far above the end of the log.
+        local cause
+        cause=$(grep -E '(^|[[:space:]])(Caused by:|error:|ERROR:|AAPT:)|AAPT2 .*(rror|ailed)|signal [0-9]+' "$LOG" | head -n 20 | cut -c 1-300) || true
+        if [ -n "$cause" ]; then printf '\n%sCause:%s\n%s\n' "$YELLOW" "$RESET" "$cause" >&2; fi
         printf '\n%sLast lines of the log:%s\n' "$YELLOW" "$RESET" >&2
         tail -n 40 "$LOG" >&2
         printf '\n%sFull log: %s%s\n' "$DIM" "$LOG" "$RESET" >&2
@@ -317,7 +327,7 @@ main() {
     local out="$project/app/build/outputs/apk/release"
     rm -f "$out"/*.apk
     # One task at a time and a low priority keep the server responsive.
-    VIEW=gradle run "Compiling Vibe Music" nice -n 10 "$gradle" -p "$project" assembleRelease --no-daemon --console=plain --info \
+    VIEW=gradle run "Compiling Vibe Music" nice -n 10 "$gradle" -p "$project" assembleRelease --no-daemon --console=plain --info --stacktrace \
         --max-workers=1 --no-parallel --no-watch-fs "-Dorg.gradle.jvmargs=$jvm" \
         -Pkotlin.compiler.execution.strategy=in-process
 
