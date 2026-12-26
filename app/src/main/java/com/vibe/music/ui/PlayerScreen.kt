@@ -281,13 +281,7 @@ private fun PlayerBody(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 ThemedButton(style, icons.close, "Close", onClose, 44.dp)
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Vibe Music", style = MaterialTheme.typography.titleMedium, fontFamily = themeFont(style), maxLines = 1)
-                    Text(
-                        "${playerStyleEmoji(style)} ${playerStyleName(style)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                    )
+                    AppTitle(settings.titleStyle)
                 }
                 // Balances the close button, so the name stays centred.
                 Spacer(Modifier.size(44.dp))
