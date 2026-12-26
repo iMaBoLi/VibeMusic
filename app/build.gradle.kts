@@ -11,8 +11,8 @@ android {
         applicationId = "com.vibe.music"
         minSdk = 23
         targetSdk = 35
-        versionCode = 16
-        versionName = "1.8.0"
+        versionCode = 17
+        versionName = "1.8.1"
     }
     // A private key from the environment signs releases; without one the debug key is used.
     val keystore = System.getenv("KEYSTORE_FILE")?.takeIf { it.isNotBlank() }

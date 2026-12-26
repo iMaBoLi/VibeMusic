@@ -70,6 +70,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vibe.music.data.PlayerStyle
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.mutableFloatStateOf
 import com.vibe.music.data.ButtonSkin
 import androidx.compose.ui.graphics.SolidColor
 import kotlin.math.PI
@@ -509,25 +515,54 @@ fun ThemedButton(
 
 /**
  * A seek bar drawn and animated in the language of the theme. Tap or drag anywhere on it.
- * [phase] turns from 0 to 360 once a second while music plays.
+ * [phase] turns from 0 to 360 once a second while music plays. A finger on the bar keeps the
+ * animation going, winds it with the movement and lets the theme's emojis rise from the knob.
  */
 @Composable
 fun ThemedSeekTrack(style: PlayerStyle, fraction: Float, phase: State<Float>, onDrag: (Float) -> Unit, onDone: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val drag by rememberUpdatedState(onDrag)
     val done by rememberUpdatedState(onDone)
+    var held by remember { mutableStateOf(false) }
+    // Extra turns from the finger, as a fraction of one turn.
+    val wound = remember { mutableFloatStateOf(0f) }
+    fun wind(turns: Float) {
+        wound.floatValue = ((wound.floatValue + turns) % 1f + 1f) % 1f
+    }
+    // Holding still keeps the animation alive, also while paused.
+    LaunchedEffect(held) {
+        var last = 0L
+        while (held) {
+            withFrameNanos {
+                if (last != 0L) wind((it - last) / 1e9f)
+                last = it
+            }
+        }
+    }
+    val swell = animateFloatAsState(if (held) 1f else 0f, tween(250), label = "held")
+    val emojis = tabEmojis(style)
+    val paint = remember {
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textAlign = android.graphics.Paint.Align.CENTER }
+    }
     Canvas(
         Modifier.fillMaxWidth().height(36.dp).pointerInput(Unit) {
             awaitEachGesture {
                 val down = awaitFirstDown()
-                drag((down.position.x / size.width).coerceIn(0f, 1f))
+                var at = (down.position.x / size.width).coerceIn(0f, 1f)
+                held = true
+                drag(at)
                 down.consume()
                 while (true) {
                     val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                     if (!change.pressed) break
-                    drag((change.position.x / size.width).coerceIn(0f, 1f))
+                    val to = (change.position.x / size.width).coerceIn(0f, 1f)
+                    // The whole bar is four turns, backwards when moving back.
+                    wind((to - at) * 4f)
+                    at = to
+                    drag(to)
                     change.consume()
                 }
+                held = false
                 done()
             }
         },
@@ -537,7 +572,7 @@ fun ThemedSeekTrack(style: PlayerStyle, fraction: Float, phase: State<Float>, on
         val x = w * fraction.coerceIn(0f, 1f)
         val knob = Offset(x, mid)
         // f runs 0..1 and p runs 0..2π each second.
-        val f = phase.value / 360f
+        val f = (phase.value / 360f + wound.floatValue) % 1f
         val p = f * 2f * PI.toFloat()
         val beat = (sin(p) + 1f) / 2f
         fun line(color: Color, end: Float, width: Dp) =
@@ -832,6 +867,24 @@ fun ThemedSeekTrack(style: PlayerStyle, fraction: Float, phase: State<Float>, on
                     drawRect(c.primary.copy(alpha = 1f - t), Offset(x - 2.dp.toPx(), mid + 10.dp.toPx() + t * 16.dp.toPx()), Size(4.dp.toPx(), 5.dp.toPx()))
                 }
                 drawRect(c.onBackground.copy(alpha = if (f < 0.6f) 1f else 0.3f), Offset(x - 2.dp.toPx(), mid - 11.dp.toPx()), Size(5.dp.toPx(), 22.dp.toPx()))
+            }
+        }
+        val touch = swell.value
+        if (touch > 0f) {
+            drawCircle(
+                Brush.radialGradient(listOf(c.primary.copy(alpha = 0.45f * touch), Color.Transparent), knob, 30.dp.toPx()),
+                30.dp.toPx(), knob,
+            )
+            paint.color = c.primary.toArgb()
+            drawIntoCanvas { canvas ->
+                for (i in 0 until 4) {
+                    val t = (f * 2f + i / 4f) % 1f
+                    paint.textSize = (18f - 8f * t).sp.toPx()
+                    paint.alpha = (255 * touch * (1f - t)).toInt()
+                    canvas.nativeCanvas.drawText(
+                        emojis[i % 3], x + sin(t * 6f + i * 2f) * 14.dp.toPx(), mid - 18.dp.toPx() - t * 34.dp.toPx(), paint,
+                    )
+                }
             }
         }
     }
