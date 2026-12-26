@@ -174,6 +174,19 @@
         return [bool]($jar -and $jar.Name -match '^gradle-core-8\.(\d+)' -and [int]$Matches[1] -ge 9)
     }
 
+    # A tool found inside an old project folder is copied to the builder's own folder, so that folder is no longer needed.
+    function Import-Tool([string]$Source, [string]$Target, [string[]]$OldFolders) {
+        foreach ($old in $OldFolders) {
+            if ($Source.StartsWith($old.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase) -and -not (Test-Path -LiteralPath $Target)) {
+                Write-Host "      > Copying $Source" -ForegroundColor Cyan
+                New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Target) | Out-Null
+                Copy-Item -LiteralPath $Source -Destination $Target -Recurse -Force
+                return $Target
+            }
+        }
+        return $Source
+    }
+
     # The environment is restored at the end, so the user's PowerShell window is left as it was.
     $saved = @{}
     foreach ($name in 'PATH', 'JAVA_HOME', 'ANDROID_HOME', 'ANDROID_SDK_ROOT', 'ANDROID_USER_HOME', 'GRADLE_USER_HOME', 'GRADLE_OPTS', 'TEMP', 'TMP') {
@@ -220,19 +233,25 @@
             Write-Host '  [!] Less than 6 GB free: downloading missing tools may fail.' -ForegroundColor Yellow
         }
 
-        # Where the project is: the script's folder, the current folder, or an earlier manual copy.
+        # The app is built from the builder's own clean copy of GitHub, never from a folder that may hold old source.
         $documents = [Environment]::GetFolderPath('MyDocuments')
-        $base = if ($asciiProfile) { $env:USERPROFILE } else { $toolsDir }
         $candidates = @(
             $env:PROJECT_DIR
-            if ($ScriptFile) { Split-Path -Parent $ScriptFile }
-            (Get-Location).ProviderPath
-            if ($documents) { Join-Path $documents 'Projects\VibeMusic' }
+            if ($ScriptFile -and (Test-Path -LiteralPath (Join-Path (Split-Path -Parent $ScriptFile) '.git'))) { Split-Path -Parent $ScriptFile }
         )
         $project = $candidates | Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $_ 'app\build.gradle.kts')) } | Select-Object -First 1
-        if (-not $project) { $project = Join-Path $base 'VibeMusic' }
-        Write-Host "  Project: $project" -ForegroundColor DarkGray
-        $nearby = @(Get-NearbyFolders $project)
+        $own = -not $project
+        if ($own) { $project = Join-Path $toolsDir 'source' }
+
+        # Earlier manual copies are only searched for tools that can be reused.
+        $base = if ($asciiProfile) { $env:USERPROFILE } else { $toolsDir }
+        $candidates = @(
+            if ($documents) { Join-Path $documents 'Projects\VibeMusic' }
+            (Get-Location).ProviderPath
+            Join-Path $base 'VibeMusic'
+        )
+        $oldFolders = @($candidates | Where-Object { $_ -ne $project -and (Test-Path -LiteralPath (Join-Path $_ 'app\build.gradle.kts')) } | Select-Object -Unique)
+        $nearby = @(foreach ($folder in @($oldFolders) + $project) { Get-NearbyFolders $folder }) | Select-Object -Unique
 
         Show-Step 'Java 17'
         $ownJdk = Join-Path $toolsDir 'jdk-17'
@@ -249,6 +268,7 @@
         )
         $jdk = $candidates | Where-Object { Test-Jdk $_ } | Select-Object -First 1
         if ($jdk) {
+            $jdk = Import-Tool $jdk $ownJdk $oldFolders
             Show-Ok "Using $jdk"
         } else {
             $jdk = $ownJdk
@@ -285,14 +305,15 @@
         }
 
         Show-Step 'Android SDK'
-        # local.properties wins over the environment, so it is checked first.
-        $localSdk = $null
-        $localProperties = Join-Path $project 'local.properties'
-        if (Test-Path -LiteralPath $localProperties) {
-            $match = Select-String -LiteralPath $localProperties -Pattern '^\s*sdk\.dir\s*=\s*(.+?)\s*$' | Select-Object -First 1
-            # The file escapes ":" and "\" with a backslash.
-            if ($match) { $localSdk = $match.Matches[0].Groups[1].Value -replace '\\(.)', '$1' }
-        }
+        # An SDK named in local.properties comes first.
+        $localSdk = @(foreach ($folder in @($project) + $oldFolders) {
+                $localProperties = Join-Path $folder 'local.properties'
+                if (Test-Path -LiteralPath $localProperties) {
+                    $match = Select-String -LiteralPath $localProperties -Pattern '^\s*sdk\.dir\s*=\s*(.+?)\s*$' | Select-Object -First 1
+                    # The file escapes ":" and "\" with a backslash.
+                    if ($match) { $match.Matches[0].Groups[1].Value -replace '\\(.)', '$1' }
+                }
+            })
         $candidates = @(
             $localSdk
             $env:ANDROID_HOME
@@ -311,6 +332,19 @@
         $complete = [bool]$sdk
         if (-not $sdk) { $sdk = $sdks | Select-Object -First 1 }
         if (-not $sdk) { $sdk = Join-Path $toolsDir 'android-sdk' }
+        $ownSdk = Join-Path $toolsDir 'android-sdk'
+        if ($sdk -ne $ownSdk) {
+            # Copy only the parts the build needs out of an old project folder.
+            $copied = $false
+            foreach ($part in $PlatformZip.Path, $BuildToolsZip.Path, 'licenses') {
+                $from = Join-Path $sdk $part
+                if ((Test-Path -LiteralPath $from) -and (Import-Tool $from (Join-Path $ownSdk $part) $oldFolders) -ne $from) { $copied = $true }
+            }
+            if ($copied) {
+                $sdk = $ownSdk
+                $complete = (Test-Path -LiteralPath (Join-Path $sdk $PlatformZip.Path)) -and (Test-Path -LiteralPath (Join-Path $sdk $BuildToolsZip.Path))
+            }
+        }
         New-Item -ItemType Directory -Force -Path $sdk | Out-Null
         $env:ANDROID_HOME = $sdk
         $env:ANDROID_SDK_ROOT = $sdk
@@ -348,6 +382,7 @@
         )
         $gradleHome = $candidates | Where-Object { (Test-Gradle $_) -and (Test-Ascii $_) } | Select-Object -First 1
         if ($gradleHome) {
+            $gradleHome = Import-Tool $gradleHome (Join-Path $toolsDir (Split-Path -Leaf $gradleHome)) $oldFolders
             Show-Ok "Using $gradleHome"
         } else {
             $gradleHome = $ownGradle
@@ -364,12 +399,22 @@
         $gradle = Join-Path $gradleHome 'bin\gradle.bat'
 
         Show-Step 'Project source'
-        if (-not (Test-Path -LiteralPath (Join-Path $project 'app\build.gradle.kts'))) {
-            Invoke-Step -Message 'Cloning the repository' -Exe $git -Arguments 'clone', '--progress', '--depth', '1', $RepoUrl, $project
-        } elseif (-not (Test-Path -LiteralPath (Join-Path $project '.git'))) {
-            Write-Host '      [!] This folder is not a git clone, so its source is not updated.' -ForegroundColor Yellow
+        if ($own) {
+            if (-not (Test-Path -LiteralPath (Join-Path $project '.git'))) {
+                if (Test-Path -LiteralPath $project) { Remove-Item -LiteralPath $project -Recurse -Force }
+                Invoke-Step -Message 'Downloading the latest source' -Exe $git -Arguments 'clone', '--progress', '--depth', '1', '--branch', 'main', $RepoUrl, $project
+            } else {
+                try {
+                    Invoke-Step -Message 'Downloading the latest source' -Exe $git -Arguments '-C', $project, 'fetch', '--progress', '--depth', '1', 'origin', 'main'
+                    # This folder belongs to the builder, so it is made identical to GitHub.
+                    Invoke-Step -Message 'Updating the source' -Exe $git -Arguments '-C', $project, 'reset', '--hard', 'FETCH_HEAD'
+                    Invoke-Step -Message 'Removing leftover files' -Exe $git -Arguments '-C', $project, 'clean', '-fd'
+                } catch {
+                    Write-Host '      [!] Could not reach GitHub. This build may be an OLD version of the app.' -ForegroundColor Yellow
+                }
+            }
         }
-        if (Test-Path -LiteralPath (Join-Path $project '.git')) {
+        if (-not $own -and (Test-Path -LiteralPath (Join-Path $project '.git'))) {
             $before = & $git -C $project rev-parse --short HEAD
             $scriptBefore = & $git -C $project rev-parse 'HEAD:build-apk.ps1'
             # Local edits from manual builds can block the update; they are kept and the build goes on.
@@ -395,6 +440,10 @@
             }
         }
         Show-Ok "Project folder: $project"
+        $match = Select-String -LiteralPath (Join-Path $project 'app\build.gradle.kts') -Pattern 'versionName\s*=\s*"([^"]+)"' | Select-Object -First 1
+        $version = if ($match) { $match.Matches[0].Groups[1].Value } else { '?' }
+        $commit = if (Test-Path -LiteralPath (Join-Path $project '.git')) { & $git -C $project rev-parse --short HEAD } else { 'no git' }
+        Show-Ok "Building version $version ($commit)"
 
         Show-Step 'Building the APK (the first build takes a few minutes)'
         $heap = [int][Math]::Min(2048, [Math]::Max(1024, $ram / 4))
@@ -406,7 +455,7 @@
         $out = Join-Path $project 'app\build\outputs\apk\release'
         if (Test-Path -LiteralPath $out) { Get-ChildItem -LiteralPath $out -Filter *.apk | Remove-Item -Force }
         $arguments = @(
-            '-p', $project, 'assembleRelease', '--no-daemon', '--console=plain', '--info', '--stacktrace',
+            '-p', $project, 'clean', 'assembleRelease', '--no-build-cache', '--no-daemon', '--console=plain', '--info', '--stacktrace',
             '--max-workers=1', '--no-parallel', '--no-watch-fs', "-Dorg.gradle.jvmargs=$jvm",
             '-Pkotlin.compiler.execution.strategy=in-process'
         )
@@ -435,6 +484,7 @@
         Write-Host '  APK is ready!' -ForegroundColor Green
         Write-Host $line -ForegroundColor Magenta
         Write-Host "  File    : $($apk.Name)"
+        Write-Host "  Version : $version ($commit)"
         Write-Host ('  Size    : {0:N1} MB' -f ($apk.Length / 1MB))
         Write-Host "  Time    : $(Format-Clock $started.Elapsed)"
         Write-Host "  SHA-256 : $((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLower())"
