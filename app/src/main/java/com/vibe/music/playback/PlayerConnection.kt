@@ -28,6 +28,8 @@ data class PlayerState(
     val shuffle: Boolean = false,
     val repeat: Int = Player.REPEAT_MODE_OFF,
     val error: Boolean = false,
+    /** Whether the last change of track went forwards in the queue. */
+    val forward: Boolean = true,
 )
 
 /** UI-side handle on the playback service. */
@@ -36,6 +38,8 @@ class PlayerConnection(context: Context) {
     private val _state = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = _state
     private val pending = ArrayList<(MediaController) -> Unit>()
+    /** The direction the user asked for, until the track has changed. */
+    private var asked: Boolean? = null
 
     private val future: ListenableFuture<MediaController> = MediaController.Builder(
         context, SessionToken(context, ComponentName(context, PlaybackService::class.java)),
@@ -62,7 +66,20 @@ class PlayerConnection(context: Context) {
     private fun publish() {
         val c = controller ?: return
         val queue = List(c.mediaItemCount) { c.getMediaItemAt(it).toQueueItem() }
+        val old = _state.value
+        val index = c.currentMediaItemIndex
+        var forward = old.forward
+        if (old.current != null && c.currentMediaItem?.mediaId != old.current.id) {
+            // Controls outside the app do not say which way they went; the neighbours of the new track do.
+            forward = asked ?: when {
+                c.previousMediaItemIndex == old.index -> true
+                c.nextMediaItemIndex == old.index -> false
+                else -> index > old.index
+            }
+            asked = null
+        }
         _state.value = PlayerState(
+            forward = forward,
             connected = true,
             current = c.currentMediaItem?.toQueueItem(),
             queue = queue,
@@ -121,14 +138,26 @@ class PlayerConnection(context: Context) {
         }
     }
 
-    fun next() = whenReady { it.seekToNext() }
-    fun previous() = whenReady { it.seekToPrevious() }
+    fun next() = whenReady {
+        if (it.hasNextMediaItem()) asked = true
+        it.seekToNext()
+    }
+
+    fun previous() = whenReady {
+        // Further into a track, "previous" only restarts it.
+        if (it.hasPreviousMediaItem() && it.currentPosition <= it.maxSeekToPreviousPosition) asked = false
+        it.seekToPrevious()
+    }
     fun seekTo(ms: Long) = whenReady { it.seekTo(ms) }
     fun seekBy(ms: Long) = whenReady {
         val max = it.duration.takeIf { d -> d > 0 } ?: Long.MAX_VALUE
         it.seekTo((it.currentPosition + ms).coerceIn(0, max))
     }
-    fun jumpTo(index: Int) = whenReady { it.seekToDefaultPosition(index); it.play() }
+    fun jumpTo(index: Int) = whenReady {
+        if (index != it.currentMediaItemIndex) asked = index > it.currentMediaItemIndex
+        it.seekToDefaultPosition(index)
+        it.play()
+    }
     fun remove(index: Int) = whenReady { it.removeMediaItem(index) }
     fun move(from: Int, to: Int) = whenReady { if (to in 0 until it.mediaItemCount) it.moveMediaItem(from, to) }
     fun clear() = whenReady { it.clearMediaItems() }

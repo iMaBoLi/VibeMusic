@@ -20,17 +20,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.RemoveCircle
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -65,6 +59,7 @@ import kotlinx.coroutines.delay
 sealed interface Sheet {
     data object Queue : Sheet
     data object TitleStyles : Sheet
+    data object ButtonStyles : Sheet
     data object Sleep : Sheet
     data object Speed : Sheet
     data object Equalizer : Sheet
@@ -86,44 +81,13 @@ private fun Action(icon: ImageVector, label: String, onClick: () -> Unit) {
 }
 
 @Composable
-fun SongMenuSheet(model: MainViewModel, menu: SongMenu, onDismiss: () -> Unit, onSheet: (Sheet) -> Unit) {
-    val context = LocalContext.current
-    val user by model.store.user.collectAsState()
-    val song = menu.song
-    fun done(action: () -> Unit) {
-        action()
-        onDismiss()
-    }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Text(song.title, Modifier.padding(horizontal = 24.dp), style = MaterialTheme.typography.titleMedium)
-        Action(Icons.Rounded.SkipNext, "Play next") { done { model.player.playNext(song) } }
-        Action(Icons.AutoMirrored.Rounded.QueueMusic, "Add to queue") { done { model.player.enqueue(song) } }
-        Action(
-            Icons.Rounded.Favorite,
-            if (song.id in user.favorites) "Remove from favorites"
-            else "Add to favorites",
-        ) { done { model.store.toggleFavorite(song.id) } }
-        Action(Icons.AutoMirrored.Rounded.PlaylistAdd, "Add to playlist") {
-            done { onSheet(Sheet.AddToPlaylist(song.id)) }
-        }
-        menu.playlistId?.let { id ->
-            Action(Icons.Rounded.RemoveCircle, "Remove from this playlist") {
-                done { model.store.removeFromPlaylist(id, song.id) }
-            }
-        }
-        Action(Icons.Rounded.Edit, "Edit tags") { done { onSheet(Sheet.EditTags(song)) } }
-        Action(Icons.Rounded.Share, "Share") { done { shareSong(context, song) } }
-        Action(Icons.Rounded.Info, "Details") { done { onSheet(Sheet.Details(song)) } }
-    }
-}
-
-@Composable
 fun SheetHost(model: MainViewModel, sheet: Sheet, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().animateContentSize().appear(80).padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
             when (sheet) {
                 Sheet.Queue -> QueueContent(model)
                 Sheet.TitleStyles -> TitleStylesContent(model)
+                Sheet.ButtonStyles -> ButtonStylesContent(model)
                 Sheet.Sleep -> SleepContent()
                 Sheet.Speed -> SpeedControls(model)
                 Sheet.Equalizer -> {

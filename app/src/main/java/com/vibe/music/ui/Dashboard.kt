@@ -69,6 +69,7 @@ import com.vibe.music.MainViewModel
 import com.vibe.music.data.AppStyle
 import com.vibe.music.data.Palette
 import com.vibe.music.data.PlayerLayout
+import com.vibe.music.data.ButtonSkin
 import com.vibe.music.data.PlayerStyle
 import com.vibe.music.data.Settings
 import com.vibe.music.data.ThemeMode
@@ -304,8 +305,10 @@ private fun PlayerSettings(model: MainViewModel, s: Settings) {
         }
     }
     Card("Player buttons") {
-        Text("How the buttons are arranged; the button at the top of the player changes it too.", style = MaterialTheme.typography.bodySmall)
+        Text("How the buttons are arranged; the button at the top of the player changes their whole style.", style = MaterialTheme.typography.bodySmall)
         Choices(PlayerLayout.entries, s.playerLayout, { it.label }) { v -> edit { it.copy(playerLayout = v) } }
+        Text("Button style", style = MaterialTheme.typography.bodySmall)
+        Choices(ButtonSkin.entries, s.buttonSkin, { it.label }) { v -> edit { it.copy(buttonSkin = v, playerLayout = v.layout) } }
     }
     Card("Visualizer") {
         Toggle("Show visualizer", s.visualizer) { v -> edit { it.copy(visualizer = v) } }

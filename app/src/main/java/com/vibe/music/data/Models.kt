@@ -26,7 +26,18 @@ enum class PlayerStyle {
 }
 enum class VisualizerStyle { BARS, WAVE, RADIAL }
 /** How the playback buttons are arranged on the player screen. */
-enum class PlayerLayout(val label: String) { CLASSIC("Classic"), ARC("Arc"), ONE_ROW("One row"), STACKED("Big buttons"), ONE_HAND("One hand") }
+enum class PlayerLayout(val label: String) { CLASSIC("Classic"), ARC("Arc"), ONE_ROW("One row"), STACKED("Big buttons"), ONE_HAND("One hand"), WIDE("Wide play") }
+/** A complete look for every button of the player, with the arrangement that suits it. */
+enum class ButtonSkin(val label: String, val layout: PlayerLayout) {
+    THEME("Theme", PlayerLayout.CLASSIC),
+    NEON("Neon halo", PlayerLayout.ARC),
+    ORBS("Color orbs", PlayerLayout.CLASSIC),
+    CRYSTAL("Crystal", PlayerLayout.ONE_ROW),
+    ARCADE("3D arcade", PlayerLayout.STACKED),
+    HONEYCOMB("Honeycomb", PlayerLayout.ARC),
+    CAPSULE("Capsule", PlayerLayout.WIDE),
+    BOLD("Bare & bold", PlayerLayout.ONE_HAND),
+}
 /** How the app name at the top of the home page is drawn. */
 enum class TitleStyle { GRADIENT, NEON, OUTLINE, BADGE, RETRO, TYPEWRITER, WAVE, SPACED, CAPSULE, AURORA, SHIMMER, GLITCH, EXTRUDED, BOUNCE, EQUALIZER, STACKED, DUO, SUNSET, FIRE, ICE, GOLD, CHROME, CANDY, VINYL, CYBER, SIGNATURE, GALAXY }
 
@@ -38,6 +49,7 @@ data class Settings(
     val playerStyle: PlayerStyle = PlayerStyle.GLASS,
     val titleStyle: TitleStyle = TitleStyle.GRADIENT,
     val playerLayout: PlayerLayout = PlayerLayout.CLASSIC,
+    val buttonSkin: ButtonSkin = ButtonSkin.THEME,
     val amoled: Boolean = false,
     val cornerRadius: Int = 22,
     val fontScale: Float = 1f,

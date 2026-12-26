@@ -4,6 +4,11 @@ package com.vibe.music.ui
 
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.LocalContentColor
+import com.vibe.music.data.ButtonSkin
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.LinearEasing
@@ -137,26 +142,34 @@ fun MiniPlayer(model: MainViewModel, onOpen: () -> Unit) {
     } else 0f to 0f
     val (bob, sweep) = motion
     val spin = rememberSpin(state.playing, 45f)
+    // A deep shade of the accent with white text, so the bar never melts into the page.
+    val deep = lerp(c.primary, Color.Black, 0.5f)
+    val deeper = lerp(c.tertiary, Color.Black, 0.62f)
+    val page = c.background
+    CompositionLocalProvider(LocalContentColor provides Color.White) {
     Column(
-        Modifier.padding(horizontal = 12.dp, vertical = 10.dp).widthIn(max = 520.dp).fillMaxWidth()
+        // The page fades out behind the bar.
+        Modifier.drawBehind { drawRect(Brush.verticalGradient(listOf(Color.Transparent, page.copy(alpha = 0.92f)))) }
+            .padding(horizontal = 12.dp, vertical = 10.dp).widthIn(max = 520.dp).fillMaxWidth()
             .graphicsLayer {
                 translationY = bob * 4.dp.toPx()
                 scaleX = 1f + bob * 0.008f
                 scaleY = scaleX
             }
+            .shadow(18.dp, shape, ambientColor = c.primary, spotColor = c.primary)
             .clip(shape)
-            // Solid, so nothing behind it shows through.
-            .background(c.primaryContainer.copy(alpha = 0.6f).compositeOver(c.surfaceContainerHigh.compositeOver(c.background)).copy(alpha = 1f))
+            .background(Brush.linearGradient(listOf(deep, deeper)))
             .drawWithContent {
                 drawContent()
                 val x = sweep * size.width * 2
                 drawOutline(
                     shape.createOutline(size, layoutDirection, this),
                     Brush.linearGradient(
-                        listOf(c.primary, c.tertiary, c.primary.copy(alpha = 0.3f), c.primary),
+                        listOf(c.primary, Color.White, c.tertiary, c.primary),
                         Offset(x, 0f), Offset(x + size.width, size.height), TileMode.Repeated,
                     ),
-                    style = Stroke(2.dp.toPx()),
+                    // Half of the stroke is clipped away.
+                    style = Stroke(5.dp.toPx()),
                 )
             }
             .clickable(onClick = onOpen),
@@ -172,8 +185,8 @@ fun MiniPlayer(model: MainViewModel, onOpen: () -> Unit) {
             }
             Row {
                 IconButton({ model.player.previous() }) { Icon(Icons.Rounded.SkipPrevious, "Previous") }
-                IconButton({ model.player.toggle() }) {
-                    Icon(if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play or pause")
+                IconButton({ model.player.toggle() }, Modifier.background(Color.White, CircleShape)) {
+                    Icon(if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play or pause", tint = deep)
                 }
                 IconButton({ model.player.next() }) { Icon(Icons.Rounded.SkipNext, "Next") }
             }
@@ -181,9 +194,12 @@ fun MiniPlayer(model: MainViewModel, onOpen: () -> Unit) {
         if (settings.miniProgress) {
             LinearProgressIndicator(
                 progress = { if (state.duration > 0) position.toFloat() / state.duration else 0f },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(2.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 4.dp).height(3.dp),
+                color = Color.White,
+                trackColor = Color.White.copy(alpha = 0.25f),
             )
         }
+    }
     }
 }
 
@@ -275,6 +291,8 @@ private fun PlayerBody(
     val icons = playerIcons(style)
     val song = songs.firstOrNull { it.id == track.id }
 
+    val skin = settings.buttonSkin
+    CompositionLocalProvider(LocalButtonSkin provides skin) {
     Box(Modifier.fillMaxSize()) {
         PlayerBackground(style, track.uri)
         Column(
@@ -286,14 +304,9 @@ private fun PlayerBody(
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     AppTitle(settings.titleStyle)
                 }
-                // Each tap moves to the next arrangement of the buttons.
                 ThemedButton(
-                    style, icons.style, "Button layout",
-                    {
-                        val layouts = PlayerLayout.entries
-                        model.store.edit { it.copy(playerLayout = layouts[(it.playerLayout.ordinal + 1) % layouts.size]) }
-                    },
-                    44.dp, trigger = settings.playerLayout.ordinal,
+                    style, icons.style, "Button style", { onSheet(Sheet.ButtonStyles) }, 44.dp,
+                    trigger = skin.ordinal,
                 )
             }
 
@@ -301,14 +314,16 @@ private fun PlayerBody(
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                 val side = minOf(maxWidth, maxHeight, 420.dp)
                 AnimatedContent(
-                    track.id to track.uri,
+                    Triple(track.id, track.uri, state.forward),
                     transitionSpec = {
-                        slideInHorizontally { it } + fadeIn() + scaleIn(initialScale = 0.8f) togetherWith
-                            slideOutHorizontally { -it } + fadeOut() + scaleOut(targetScale = 0.8f)
+                        // Next comes in from the right and leaves to the left; previous is the mirror of it.
+                        val way = if (targetState.third) 1 else -1
+                        slideInHorizontally { way * it } + fadeIn() + scaleIn(initialScale = 0.8f) togetherWith
+                            slideOutHorizontally { -way * it } + fadeOut() + scaleOut(targetScale = 0.8f)
                     },
                     contentKey = { it.first },
                     label = "cover",
-                ) { (_, uri) ->
+                ) { (_, uri, _) ->
                     val cover = Modifier.size(side).trackGestures(model, settings.swipeGestures, settings.doubleTapSeconds)
                     val spinning = state.playing && visible
                     when (style) {
@@ -373,14 +388,18 @@ private fun PlayerBody(
             SeekBar(style, position, state.duration, state.playing && visible) { model.player.seekTo(it) }
             Spacer(Modifier.height(12.dp))
             AnimatedContent(
-                settings.playerLayout,
+                settings.playerLayout to skin,
                 transitionSpec = { fadeIn(tween(300)) + scaleIn(tween(300), 0.9f) togetherWith fadeOut(tween(150)) },
                 label = "layout",
-            ) { layout -> Controls(model, state, style, layout) }
+            ) { (layout, shown) ->
+                CompositionLocalProvider(LocalButtonSkin provides shown) {
+                    Box(Modifier.fillMaxWidth().skinDeck(shown)) { Controls(model, state, style, layout) }
+                }
+            }
             Spacer(Modifier.height(16.dp))
 
             val favorite = track.id in user.favorites
-            val bar = when (style) {
+            val bar = if (skin != ButtonSkin.THEME) Modifier.skinBar(skin) else when (style) {
                 PlayerStyle.GLASS -> Modifier.vibeSurface(32)
                 PlayerStyle.VINYL -> Modifier.background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(50))
                 PlayerStyle.CIRCLE -> Modifier.border(1.dp, MaterialTheme.colorScheme.tertiary, CutCornerShape(14.dp))
@@ -400,21 +419,28 @@ private fun PlayerBody(
                 PlayerStyle.CYBERPUNK -> Modifier.border(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.6f), CutCornerShape(topStart = 16.dp, bottomEnd = 16.dp))
                 else -> Modifier
             }
+            // Honeycomb cells sit alternately high and low.
+            fun cell(i: Int) = if (skin == ButtonSkin.HONEYCOMB) Modifier.offset(y = if (i % 2 == 0) (-5).dp else 7.dp) else Modifier
             Row(Modifier.fillMaxWidth().then(bar).padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                ThemedButton(
-                    style, if (favorite) icons.liked else icons.notLiked, "Favorite",
-                    { model.store.toggleFavorite(track.id) }, 44.dp, on = favorite,
-                )
-                if (song != null) {
-                    ThemedButton(style, icons.addToList, "Add to playlist", { onSheet(Sheet.AddToPlaylist(song.id)) }, 44.dp)
+                Box(cell(0)) {
+                    ThemedButton(
+                        style, if (favorite) icons.liked else icons.notLiked, "Favorite",
+                        { model.store.toggleFavorite(track.id) }, 44.dp, on = favorite,
+                    )
                 }
-                ThemedButton(style, icons.lyrics, "Lyrics", { onSheet(Sheet.LyricsSheet) }, 44.dp)
-                ThemedButton(style, icons.queue, "Queue", { onSheet(Sheet.Queue) }, 44.dp)
-                ThemedButton(style, icons.sleep, "Sleep timer", { onSheet(Sheet.Sleep) }, 44.dp)
-                ThemedButton(style, icons.speed, "Speed", { onSheet(Sheet.Speed) }, 44.dp)
-                ThemedButton(style, Icons.Rounded.Equalizer, "Equalizer", { onSheet(Sheet.Equalizer) }, 44.dp, on = settings.eqEnabled)
+                if (song != null) {
+                    Box(cell(1)) { ThemedButton(style, icons.addToList, "Add to playlist", { onSheet(Sheet.AddToPlaylist(song.id)) }, 44.dp) }
+                }
+                Box(cell(2)) { ThemedButton(style, icons.lyrics, "Lyrics", { onSheet(Sheet.LyricsSheet) }, 44.dp) }
+                Box(cell(3)) { ThemedButton(style, icons.queue, "Queue", { onSheet(Sheet.Queue) }, 44.dp) }
+                Box(cell(4)) { ThemedButton(style, icons.sleep, "Sleep timer", { onSheet(Sheet.Sleep) }, 44.dp) }
+                Box(cell(5)) { ThemedButton(style, icons.speed, "Speed", { onSheet(Sheet.Speed) }, 44.dp) }
+                Box(cell(6)) {
+                    ThemedButton(style, Icons.Rounded.Equalizer, "Equalizer", { onSheet(Sheet.Equalizer) }, 44.dp, on = settings.eqEnabled)
+                }
             }
         }
+    }
     }
 }
 
@@ -612,6 +638,19 @@ private fun Controls(model: MainViewModel, state: PlayerState, style: PlayerStyl
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
                         previous(72.dp * k); play(104.dp * k); next(72.dp * k)
                     }
+                }
+                // A long play button between the two skips.
+                PlayerLayout.WIDE -> {
+                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                        previous(64.dp * k)
+                        ThemedButton(
+                            style, if (state.playing) icons.pause else icons.play, "Play or pause",
+                            { model.player.toggle() }, 76.dp * k, on = state.playing, primary = true, width = 156.dp * k,
+                        )
+                        next(64.dp * k)
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly) { shuffle(44.dp); back(44.dp); forward(44.dp); repeat(44.dp) }
                 }
                 // Play sits at the right edge, within reach of one thumb.
                 PlayerLayout.ONE_HAND -> {

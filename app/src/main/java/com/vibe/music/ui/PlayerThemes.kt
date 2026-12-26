@@ -70,6 +70,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vibe.music.data.PlayerStyle
+import com.vibe.music.data.ButtonSkin
+import androidx.compose.ui.graphics.SolidColor
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -296,8 +298,13 @@ fun ThemedButton(
     trigger: Int = 0,
     /** Replaces the theme's fill, for buttons that hover over other content. */
     solid: Color? = null,
+    /** Wider than [size] for a stretched button. */
+    width: Dp = size,
 ) {
     val c = MaterialTheme.colorScheme
+    // A button style chosen for the player replaces the look of the theme.
+    val skin = LocalButtonSkin.current
+    val look = if (skin == ButtonSkin.THEME) null else skinLook(skin, on, primary)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val press by animateFloatAsState(if (pressed) 0.85f else 1f, spring(Spring.DampingRatioMediumBouncy), label = "press")
@@ -317,9 +324,14 @@ fun ThemedButton(
     }
     val active = on == true
     val latched by animateDpAsState(
-        if (style == PlayerStyle.CASSETTE && (active || pressed)) 4.dp else 0.dp, label = "latch",
+        when {
+            skin == ButtonSkin.ARCADE -> if (pressed || active) 4.dp else 0.dp
+            look == null && style == PlayerStyle.CASSETTE && (active || pressed) -> 4.dp
+            else -> 0.dp
+        },
+        label = "latch",
     )
-    val shape = buttonShape(style)
+    val shape = look?.shape ?: buttonShape(style)
     val fill = when {
         style == PlayerStyle.CASSETTE -> if (primary) c.primary else c.surfaceVariant
         style == PlayerStyle.MINIMAL -> if (primary) c.primary else Color.Transparent
@@ -360,7 +372,8 @@ fun ThemedButton(
         else -> Modifier
     }
     Box(
-        Modifier.size(size)
+        Modifier.size(width = width, height = size)
+            .skinDecor(skin, primary)
             .drawBehind {
                 val t = burst.value
                 if (t >= 1f) return@drawBehind
@@ -465,10 +478,10 @@ fun ThemedButton(
                 }
             }
             .offset(y = latched)
-            .shadow(if (style == PlayerStyle.CASSETTE) 5.dp - latched else 0.dp, shape)
+            .shadow(if (look == null && style == PlayerStyle.CASSETTE) 5.dp - latched else 0.dp, shape)
             .clip(shape)
-            .background(solid ?: fill)
-            .then(border)
+            .background(look?.fill ?: SolidColor(solid ?: fill))
+            .then(look?.border ?: border)
             .clickable(interaction, indication = null, onClickLabel = label, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -482,12 +495,12 @@ fun ThemedButton(
                 }
             },
             label = "icon",
-        ) { Icon(it, label, Modifier.size(size * 0.5f), tint = tint) }
-        if (style == PlayerStyle.CASSETTE && on != null) {
+        ) { Icon(it, label, Modifier.size(size * (look?.iconScale ?: 0.5f)), tint = look?.tint ?: tint) }
+        if (look == null && style == PlayerStyle.CASSETTE && on != null) {
             val led by animateFloatAsState(if (active) 1f else 0.15f, tween(400), label = "led")
             Box(Modifier.align(Alignment.TopEnd).offset((-4).dp, 4.dp).size(6.dp).background(c.primary.copy(alpha = led), CircleShape))
         }
-        if (style == PlayerStyle.MINIMAL && on != null) {
+        if (look == null && style == PlayerStyle.MINIMAL && on != null) {
             val width by animateDpAsState(if (active) size * 0.5f else 0.dp, tween(350), label = "line")
             Box(Modifier.align(Alignment.BottomCenter).size(width, 2.dp).background(c.primary))
         }
